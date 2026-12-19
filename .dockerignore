@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+web/node_modules
+web/dist
+daten
+.env
+archiv
+modelle
+ollama
+dev
+backup.env

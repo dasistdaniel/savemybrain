@@ -1,0 +1,76 @@
+# SaveMyBrain
+
+*[Deutsche Fassung](README.md)*
+
+A self-hosted memory archive: record stories from your own life, have them transcribed, and keep
+them for your family. Every day there is one question; you answer with a voice or video recording.
+The app does the rest: transcription, categories, people and places, and gentle follow-up questions.
+
+Everything runs at home. The archive is a plain folder of Markdown files plus the original
+recordings, readable without the app, still readable in 30 years.
+
+> **Language:** the user interface, the question catalogue and the AI prompts are currently
+> **German only**. Translations are welcome.
+
+<p>
+  <img src="docs/bilder/heute.png" width="200" alt="heute">
+  <img src="docs/bilder/geschichte.png" width="200" alt="geschichte">
+  <img src="docs/bilder/zeitleiste.png" width="200" alt="zeitleiste">
+  <img src="docs/bilder/einstellungen-ki.png" width="200" alt="einstellungen-ki">
+</p>
+
+## Install (one machine)
+
+Requirements: Docker with Compose. An NVIDIA GPU is nice to have, not required.
+
+```sh
+cp .env.example .env          # have a look, defaults usually fit
+docker compose up -d
+docker compose logs app       # shows the setup code
+```
+
+Open `http://<host>:8470`, enter the setup code and choose your name, a password and who you are
+telling your stories for. The setup code makes sure nobody else can claim a freshly started instance.
+
+| Service | Purpose | disable |
+|---|---|---|
+| `app` | web UI, archive, login | – |
+| `worker` | transcription with Whisper | remove `worker` from `COMPOSE_PROFILES` |
+| `ollama` | categories, people/places, follow-up questions | remove `ki` from `COMPOSE_PROFILES` |
+
+With an NVIDIA GPU (NVIDIA Container Toolkit required):
+
+```sh
+docker compose -f compose.yaml -f compose.gpu.yaml up -d
+```
+
+On first start the worker downloads the Whisper model (~1.5 GB) and the language model (~5 GB).
+Rough speed for one minute of speech: ~5 s transcription and ~30 s for follow-up questions on a
+6 GB GPU; on a CPU transcription takes about real time and the language model several minutes.
+On a small NAS, use `SMB_WHISPER_MODELL=small` and switch the language model off (`SMB_TAGS=0`).
+
+The worker can also run on a different machine (e.g. app on a NAS, Whisper on a desktop with a GPU):
+set `SMB_URL` and `SMB_WORKER_TOKEN` (content of `daten/worker-token`) there.
+
+## Other AI providers
+
+Transcription and the language model also work through an OpenAI-compatible API
+(`SMB_ABSCHRIFT_URL`, `SMB_KI_URL`, see `.env.example`): speaches, LM Studio, vLLM, llama.cpp at
+home, or cloud services such as OpenAI, Mistral or Groq. With a cloud service your stories leave
+your home; the app shows this under Einstellungen → KI und Datenschutz, and stories marked
+“KI-Nachfragen: nie” are never sent to an external language model.
+
+## Phone access and HTTPS
+
+Recording in the browser needs HTTPS on phones, e.g. via Tailscale (`tailscale serve`, or
+`tailscale funnel` for invitation links to friends) or a reverse proxy with a certificate.
+Then set `SMB_COOKIE_SECURE=1`.
+
+## Backup
+
+The `archiv/` folder is what matters. `deploy/backup.sh` backs it up with restic to any target.
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). If you run a modified version as a service for others, you have to
+publish your changes.

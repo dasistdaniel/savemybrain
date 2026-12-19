@@ -1,0 +1,57 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: astral-sh/setup-uv@v6
+      # Ohne GPU-Extras: die Tests brauchen faster-whisper nicht
+      - run: uv sync --frozen --all-packages
+      - run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+
+  compose:
+    # Startet App und Worker wie ein Nutzer (nur CPU, ohne Ollama) und prüft, dass sich der Worker meldet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Platz schaffen (das Worker-Image ist groß)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Starten
+        run: |
+          cp .env.example .env
+          sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=worker/' .env
+          PUID=$(id -u) PGID=$(id -g) docker compose -f compose.yaml -f compose.build.yaml up -d --build
+      - name: Einrichtungscode und Worker prüfen
+        run: |
+          for i in $(seq 1 60); do curl -sf localhost:8470/api/einrichtung && break; sleep 2; done
+          docker compose logs app | grep -q "Einrichtungscode"
+          for i in $(seq 1 60); do docker compose logs worker | grep -q "Abschreib-Dienst läuft" && break; sleep 2; done
+          docker compose logs worker | grep "Abschreib-Dienst läuft"
+      - name: Logs
+        if: failure()
+        run: docker compose logs

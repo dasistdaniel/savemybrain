@@ -1,0 +1,182 @@
+:root {
+  --hintergrund: #f6f1e9;
+  --karte: #fffdf9;
+  --karte-2: #ece4d8;
+  --text: #2b2520;
+  --text-2: #75695e;
+  --linie: #ddd2c3;
+  --akzent: #7a4a2b;
+  --rot: #c0392b;
+  --gruen: #4d8b55;
+  --gelb: #d9a43a;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--hintergrund);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hintergrund: #1d1a17;
+    --karte: #27231f;
+    --karte-2: #342f29;
+    --text: #efe7dc;
+    --text-2: #a99b8c;
+    --linie: #3e3731;
+    --akzent: #d4a27a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem 3rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin-top: 0;
+}
+
+a {
+  color: var(--akzent);
+}
+
+.karte {
+  background: var(--karte);
+  border-radius: 16px;
+  padding: 1.2rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+  margin: 0.9rem 0;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+  background: var(--karte);
+  color: var(--text);
+  font-weight: 400;
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid var(--linie);
+  background: var(--karte);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.haupt {
+  background: var(--akzent);
+  color: #fff;
+  border-color: var(--akzent);
+  font-weight: 600;
+}
+
+button.leise {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--akzent);
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.knoepfe {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.leise {
+  color: var(--text-2);
+}
+
+.klein {
+  font-size: 0.85rem;
+}
+
+.mitte {
+  text-align: center;
+}
+
+.fehler {
+  color: var(--rot);
+}
+
+/* Kategorie- und Tag-Chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--linie);
+  background: var(--karte-2);
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.4;
+}
+
+button.chip {
+  cursor: pointer;
+}
+
+.chip.an {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: #fff;
+}
+
+.chip.kategorie {
+  border-color: var(--akzent);
+  background: transparent;
+  color: var(--akzent);
+}

@@ -1,0 +1,21 @@
+# Zusatz für eine NVIDIA-Grafikkarte:
+#   docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# Voraussetzung: NVIDIA-Treiber und NVIDIA Container Toolkit auf dem Rechner.
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

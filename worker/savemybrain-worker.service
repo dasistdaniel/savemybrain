@@ -1,0 +1,18 @@
+# Abschreib-Dienst ohne Docker, als systemd-Benutzerdienst auf dem PC mit Grafikkarte:
+#   mkdir -p ~/.config/systemd/user ~/.config/savemybrain
+#   cp worker/savemybrain-worker.service ~/.config/systemd/user/
+#   cp worker/worker.env.example ~/.config/savemybrain/worker.env   (ausfüllen, chmod 600)
+#   systemctl --user daemon-reload && systemctl --user enable --now savemybrain-worker
+[Unit]
+Description=SaveMyBrain Abschreib-Dienst (Whisper)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/savemybrain/worker.env
+ExecStart=%h/SaveMyBrain/worker/run.sh
+Restart=on-failure
+RestartSec=60
+Nice=10
+
+[Install]
+WantedBy=default.target

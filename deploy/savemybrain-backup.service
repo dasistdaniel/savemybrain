@@ -1,0 +1,10 @@
+[Unit]
+Description=SaveMyBrain Backup (restic)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stacks/savemybrain/deploy/backup.sh /opt/stacks/savemybrain/backup.env
+Nice=10
+IOSchedulingClass=idle

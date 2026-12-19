@@ -1,0 +1,67 @@
+# SaveMyBrain: alles auf einem Rechner.
+#
+#   cp .env.example .env      (anschauen, meist passt alles)
+#   docker compose up -d
+#
+# Fertige Images von ghcr.io; eine bestimmte Version mit SMB_VERSION=1.0 in der .env.
+# Selbst bauen: compose.build.yaml
+#
+# Mit NVIDIA-Grafikkarte (braucht das NVIDIA Container Toolkit):
+#   docker compose -f compose.yaml -f compose.gpu.yaml up -d
+#
+# Welche Dienste laufen, steht in COMPOSE_PROFILES in der .env:
+#   worker      Abschreib-Dienst (Whisper) auf diesem Rechner
+#   ki          Ollama für Kategorien, Personen/Orte und Nachfragen
+# Ohne "worker" läuft nur die App, z. B. wenn der Abschreib-Dienst auf einem anderen Rechner läuft.
+services:
+  app:
+    image: ghcr.io/dasistdaniel/savemybrain:${SMB_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Nutzer-ID, der die Dateien im Archiv gehören sollen (id -u / id -g)
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      # Im Container immer 8000; SMB_PORT aus der .env bestimmt nur den Port nach außen
+      SMB_PORT: "8000"
+    ports:
+      - "${SMB_PORT:-8470}:8000"
+    volumes:
+      - ${SMB_ARCHIV_PFAD:-./archiv}:/archiv
+      - ./daten:/daten
+
+  worker:
+    profiles: [worker]
+    image: ghcr.io/dasistdaniel/savemybrain-worker:${SMB_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SMB_URL: http://app:8000
+      SMB_OLLAMA: ${SMB_OLLAMA:-http://ollama:11434}
+      SMB_TAGS: ${SMB_TAGS:-auto}
+      SMB_TAG_MODELL: ${SMB_TAG_MODELL:-qwen3:8b}
+      SMB_WHISPER_MODELL: ${SMB_WHISPER_MODELL:-large-v3-turbo}
+      SMB_GERAET: ${SMB_GERAET:-auto}
+      # Andere Anbieter (siehe .env.example); leer = lokal
+      SMB_KI_URL: ${SMB_KI_URL:-}
+      SMB_KI_MODELL: ${SMB_KI_MODELL:-}
+      SMB_KI_SCHLUESSEL: ${SMB_KI_SCHLUESSEL:-}
+      SMB_KI_EXTRA: ${SMB_KI_EXTRA:-}
+      SMB_ABSCHRIFT_URL: ${SMB_ABSCHRIFT_URL:-}
+      SMB_ABSCHRIFT_MODELL: ${SMB_ABSCHRIFT_MODELL:-whisper-1}
+      SMB_ABSCHRIFT_SCHLUESSEL: ${SMB_ABSCHRIFT_SCHLUESSEL:-}
+      # Im selben Projekt reicht kurzes Nachsehen, die Abfrage kostet nichts
+      SMB_ABFRAGE: ${SMB_ABFRAGE:-30}
+    volumes:
+      # nur lesen: hier liegt das Token, das die App beim ersten Start anlegt
+      - ./daten:/daten:ro
+      - ./modelle:/modelle
+
+  ollama:
+    profiles: [ki]
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ./ollama:/root/.ollama

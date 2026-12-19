@@ -1,0 +1,10 @@
+# Images selbst bauen statt fertige von ghcr.io zu laden (Entwicklung, eigene Änderungen):
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# Dauerhaft, ohne -f: in der .env  COMPOSE_FILE=compose.yaml:compose.build.yaml
+services:
+  app:
+    build: .
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile

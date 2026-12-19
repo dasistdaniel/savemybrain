@@ -1,0 +1,127 @@
+# SaveMyBrain
+
+*[English version](README.en.md)*
+
+Erinnerungsarchiv: Geschichten aus dem eigenen Leben aufnehmen, abschreiben lassen und für die
+Familie bewahren. Jeden Tag eine Frage, eine Sprach- oder Videoaufnahme als Antwort; den Rest
+macht die App: Abschrift, Einordnung, Menschen und Orte, behutsame Nachfragen.
+
+Alles läuft bei dir zu Hause. Das Archiv ist ein normaler Ordner mit Markdown-Dateien und den
+Originalaufnahmen, lesbar auch ohne die App, auch in 30 Jahren.
+
+<p>
+  <img src="docs/bilder/heute.png" width="200" alt="heute">
+  <img src="docs/bilder/geschichte.png" width="200" alt="geschichte">
+  <img src="docs/bilder/zeitleiste.png" width="200" alt="zeitleiste">
+  <img src="docs/bilder/einstellungen-ki.png" width="200" alt="einstellungen-ki">
+</p>
+
+## Installieren (ein Rechner)
+
+Voraussetzung: Docker mit Compose. Eine NVIDIA-Grafikkarte ist schön, aber nicht nötig.
+
+```sh
+cp .env.example .env          # anschauen, meist passt alles
+docker compose up -d
+docker compose logs app       # zeigt den Einrichtungscode
+```
+
+Dann `http://<rechner>:8470` öffnen, den Einrichtungscode eingeben und Name, Passwort sowie
+„für wen du erzählst“ festlegen. Der Code verhindert, dass jemand anderes eine frisch gestartete
+Instanz übernimmt.
+
+Es laufen drei Dienste:
+
+| Dienst | Aufgabe | abschalten |
+|---|---|---|
+| `app` | Oberfläche, Archiv, Anmeldung | – |
+| `worker` | Abschrift mit Whisper | `worker` aus `COMPOSE_PROFILES` nehmen |
+| `ollama` | Kategorien, Personen/Orte, Nachfragen | `ki` aus `COMPOSE_PROFILES` nehmen |
+
+Fehlende Ordner (`archiv/`, `daten/`, `modelle/`, `ollama/`) legt Docker an; sie gehören danach
+`PUID:PGID` aus der `.env`. Beim ersten Start lädt der Worker das Whisper-Modell (~1,5 GB) und
+das Sprachmodell (~5 GB) herunter.
+
+**Mit NVIDIA-Grafikkarte** (NVIDIA Container Toolkit nötig):
+
+```sh
+docker compose -f compose.yaml -f compose.gpu.yaml up -d
+```
+
+**Wie schnell?** Grob, für eine Minute Erzählung:
+
+| Hardware | Abschrift (large-v3-turbo) | Nachfragen (qwen3:8b) |
+|---|---|---|
+| NVIDIA-Karte mit 6 GB | ~5 s | ~30 s |
+| aktuelle CPU, 8 Kerne | etwa Echtzeit | einige Minuten |
+| Mini-PC / NAS (z. B. Pentium J5005) | sehr langsam, `SMB_WHISPER_MODELL=small` nehmen | besser abschalten (`SMB_TAGS=0`) |
+
+Alles läuft im Hintergrund; man muss nicht warten.
+
+**Abschreib-Dienst auf einem anderen Rechner** (z. B. App auf dem NAS, Whisper auf dem PC mit
+Grafikkarte): auf dem NAS `COMPOSE_PROFILES=` leer lassen, auf dem PC nur den Worker starten und
+`SMB_URL` sowie `SMB_WORKER_TOKEN` setzen (Inhalt von `daten/worker-token` auf dem NAS).
+Ohne Docker geht es auch als systemd-Dienst, siehe `worker/savemybrain-worker.service`.
+
+## Andere KI-Anbieter
+
+Abschrift und Sprachmodell müssen nicht auf demselben Rechner laufen. Beide gehen auch über eine
+OpenAI-kompatible Schnittstelle, Einstellungen in `.env.example` (`SMB_ABSCHRIFT_URL`, `SMB_KI_URL`):
+
+| Wofür | im eigenen Netz | Cloud-Dienst (Geschichten verlassen das Haus) |
+|---|---|---|
+| Abschrift | speaches, faster-whisper-server | OpenAI, Groq |
+| Sprachmodell | Ollama, LM Studio, vLLM, llama.cpp | OpenAI, Mistral, Groq |
+
+Was gerade benutzt wird und ob dabei etwas hinausgeht, zeigt die App unter
+Einstellungen → KI und Datenschutz. Geschichten mit „KI-Nachfragen: nie“ schickt der
+Abschreib-Dienst an kein fremdes Sprachmodell. Die Prompts sind auf `qwen3:8b` abgestimmt; andere
+Modelle funktionieren, fragen aber anders.
+
+## Von unterwegs und fürs Handy
+
+Die Aufnahme im Browser funktioniert auf dem Handy nur über HTTPS. Möglich sind zum Beispiel
+Tailscale (`tailscale serve`, für Einladungslinks an Freunde `tailscale funnel`) oder ein
+Reverse-Proxy mit Zertifikat. Danach in der `.env` `SMB_COOKIE_SECURE=1` setzen. Beim Proxy die
+Upload-Grenze hochsetzen (z. B. `client_max_body_size 50m;` bei Nginx).
+
+Nach mehreren falschen Passwörtern sperrt die App die Anmeldung für eine Weile.
+
+## Sicherung
+
+Das Archiv ist der wertvollste Teil: Ordner `archiv/` regelmäßig woandershin sichern.
+`deploy/backup.sh` macht das mit restic auf beliebige Ziele (SFTP, REST-Server, S3) und kann
+als systemd-Timer laufen; Einstellungen in `deploy/backup.env.example`. Den restic-Schlüssel auf
+Papier aufbewahren, ohne ihn sind die Sicherungen nicht lesbar.
+
+## Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| `shared/` | Markdown-Format (`geschichte.md`) und Ordnerregeln des Archivs |
+| `server/` | FastAPI: Anmeldung, Upload (tus), Index (SQLite), Aufträge für den Abschreib-Dienst |
+| `web/` | Svelte-Oberfläche, Web-App fürs Handy |
+| `worker/` | Abschreib-Dienst: faster-whisper, Ollama für Tags und Nachfragen |
+| `fragen/` | Fragenkatalog, eine Datei pro Lebensabschnitt |
+| `deploy/` | Container-Start, Backup-Skript und systemd-Timer |
+
+Die Datenbank ist nur ein Index und wird beim Start und alle 5 Minuten aus den Dateien neu aufgebaut.
+
+## Entwickeln
+
+```sh
+uv sync --all-packages --all-extras    # Python 3.12, inkl. faster-whisper
+uv run pytest                          # Tests
+cd web && deno install && deno run -A npm:vite build
+```
+
+Lokal starten: Konfiguration in `dev/server.env` (siehe `.env.example`), dann
+
+```sh
+set -a; . dev/server.env; set +a; .venv/bin/python -m smb_server
+```
+
+## Lizenz
+
+[AGPL-3.0-or-later](LICENSE). Wer eine veränderte Fassung als Dienst für andere betreibt, muss
+seine Änderungen veröffentlichen.

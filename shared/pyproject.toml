@@ -1,6 +1,6 @@
 [project]
 name = "savemybrain-shared"
-version = "0.3.0"
+version = "0.4.0"
 description = "Markdown-Format und Ordnerregeln des Archivs"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"

@@ -95,7 +95,7 @@
         <Spieler src={aufnahme.url} />
       {/if}
       <label>Dein Name <input bind:value={name} maxlength="60" /></label>
-      <label class="zustimmung">
+      <label class="haken">
         <input type="checkbox" bind:checked={zustimmung} />
         <span>
           Ich bin einverstanden, dass diese Aufnahme dauerhaft in {e.von}s Erinnerungsarchiv bleibt, auch für
@@ -132,20 +132,6 @@
   }
   .buehne.mit-knopf {
     margin-bottom: 0;
-  }
-  .zustimmung {
-    display: flex;
-    flex-direction: row;
-    gap: 0.7rem;
-    align-items: flex-start;
-    font-weight: 400;
-    margin: 1rem 0;
-  }
-  .zustimmung input {
-    width: 1.3rem;
-    height: 1.3rem;
-    margin-top: 0.1rem;
-    flex: none;
   }
   details {
     margin-top: 1.5rem;

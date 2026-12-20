@@ -4,7 +4,7 @@
 
 Erinnerungsarchiv: Geschichten aus dem eigenen Leben aufnehmen, abschreiben lassen und für die
 Familie bewahren. Jeden Tag eine Frage, eine Sprach- oder Videoaufnahme als Antwort; den Rest
-macht die App: Abschrift, Einordnung, Menschen und Orte, behutsame Nachfragen.
+macht die App: Abschrift, Einordnung, Menschen und Orte.
 
 Alles läuft bei dir zu Hause. Das Archiv ist ein normaler Ordner mit Markdown-Dateien und den
 Originalaufnahmen, lesbar auch ohne die App, auch in 30 Jahren.
@@ -42,7 +42,7 @@ Es laufen drei Dienste:
 |---|---|---|
 | `app` | Oberfläche, Archiv, Anmeldung | – |
 | `worker` | Abschrift mit Whisper | `worker` aus `COMPOSE_PROFILES` nehmen |
-| `ollama` | Kategorien, Personen/Orte, Nachfragen | `ki` aus `COMPOSE_PROFILES` nehmen |
+| `ollama` | Kategorien, Personen und Orte | `ki` aus `COMPOSE_PROFILES` nehmen |
 
 Fehlende Ordner (`archiv/`, `daten/`, `modelle/`, `ollama/`) legt Docker an; sie gehören danach
 `PUID:PGID` aus der `.env`. Beim ersten Start lädt der Worker das Whisper-Modell (~1,5 GB) und
@@ -56,9 +56,9 @@ docker compose -f compose.yaml -f compose.gpu.yaml up -d
 
 **Wie schnell?** Grob, für eine Minute Erzählung:
 
-| Hardware | Abschrift (large-v3-turbo) | Nachfragen (qwen3:8b) |
+| Hardware | Abschrift (large-v3-turbo) | Einordnung (qwen3:8b) |
 |---|---|---|
-| NVIDIA-Karte mit 6 GB | ~5 s | ~30 s |
+| NVIDIA-Karte mit 6 GB | ~5 s | ~20 s |
 | aktuelle CPU, 8 Kerne | etwa Echtzeit | einige Minuten |
 | Mini-PC / NAS (z. B. Pentium J5005) | sehr langsam, `SMB_WHISPER_MODELL=small` nehmen | besser abschalten (`SMB_TAGS=0`) |
 
@@ -80,9 +80,9 @@ OpenAI-kompatible Schnittstelle, Einstellungen in `.env.example` (`SMB_ABSCHRIFT
 | Sprachmodell | Ollama, LM Studio, vLLM, llama.cpp | OpenAI, Mistral, Groq |
 
 Was gerade benutzt wird und ob dabei etwas hinausgeht, zeigt die App unter
-Einstellungen → KI und Datenschutz. Geschichten mit „KI-Nachfragen: nie“ schickt der
-Abschreib-Dienst an kein fremdes Sprachmodell. Die Prompts sind auf `qwen3:8b` abgestimmt; andere
-Modelle funktionieren, fragen aber anders.
+Einstellungen → KI und Datenschutz. Geschichten mit dem Haken „Nie an ein fremdes
+Sprachmodell schicken“ bekommt kein fremdes Sprachmodell, Antworten von Gästen auch nicht. Die Prompts sind auf `qwen3:8b` abgestimmt; andere
+Modelle funktionieren, ordnen aber anders ein.
 
 ## Von unterwegs und fürs Handy
 
@@ -107,7 +107,7 @@ Papier aufbewahren, ohne ihn sind die Sicherungen nicht lesbar.
 | `shared/` | Markdown-Format (`geschichte.md`) und Ordnerregeln des Archivs |
 | `server/` | FastAPI: Anmeldung, Upload (tus), Index (SQLite), Aufträge für den Abschreib-Dienst |
 | `web/` | Svelte-Oberfläche, Web-App fürs Handy |
-| `worker/` | Abschreib-Dienst: faster-whisper, Ollama für Tags und Nachfragen |
+| `worker/` | Abschreib-Dienst: faster-whisper, Ollama für Kategorien, Personen und Orte |
 | `fragen/` | Mitgelieferter Fragenkatalog, eine Datei pro Lebensabschnitt. Eigene Änderungen in der App unter Einstellungen → Fragenkatalog, sie liegen als `fragen.md` im Archiv |
 | `deploy/` | Container-Start, Backup-Skript und systemd-Timer |
 

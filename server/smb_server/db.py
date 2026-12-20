@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS geschichten (
     frage TEXT,
     kategorie TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
-    nachfragen_offen TEXT NOT NULL DEFAULT '[]',
     titelbild TEXT,
     personen TEXT NOT NULL DEFAULT '[]',
     orte TEXT NOT NULL DEFAULT '[]',
@@ -83,7 +82,6 @@ NACHGERUESTET = {
     "geschichten": [
         ("kategorie", "TEXT"),
         ("tags", "TEXT NOT NULL DEFAULT '[]'"),
-        ("nachfragen_offen", "TEXT NOT NULL DEFAULT '[]'"),
         ("titelbild", "TEXT"),
         ("personen", "TEXT NOT NULL DEFAULT '[]'"),
         ("orte", "TEXT NOT NULL DEFAULT '[]'"),
@@ -106,6 +104,8 @@ class DB:
                 for name, art in spalten:
                     if name not in da:
                         c.execute(f"ALTER TABLE {tabelle} ADD COLUMN {name} {art}")
+            # Nachfragen der KI gibt es seit 0.3.0 nicht mehr; offene Aufträge dafür holt niemand ab
+            c.execute("DELETE FROM auftraege WHERE art='nachfragen'")
 
     @contextmanager
     def conn(self) -> Iterator[sqlite3.Connection]:

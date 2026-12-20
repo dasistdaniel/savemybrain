@@ -16,7 +16,7 @@ Umgebungsvariablen:
     SMB_ABSCHRIFT_MODELL  z. B. whisper-1 (OpenAI), whisper-large-v3-turbo (Groq)
     SMB_ABSCHRIFT_SCHLUESSEL  API-Schlüssel, falls nötig
 
-  Sprachmodell für Kategorien, Personen/Orte und Nachfragen:
+  Sprachmodell für Kategorien, Personen und Orte:
     SMB_TAGS              auto (Standard): sobald das Sprachmodell erreichbar ist; 1 = immer, 0 = nie
     SMB_OLLAMA            Ollama-Adresse (Standard http://localhost:11434)
     SMB_TAG_MODELL        Modell in Ollama (Standard qwen3:8b), wird bei Bedarf heruntergeladen

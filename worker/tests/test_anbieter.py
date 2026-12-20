@@ -77,7 +77,8 @@ def test_openai_sprachmodell_faellt_auf_json_object_zurueck(monkeypatch):
     assert formate == ["json_schema", "json_object", "json_object"] and t.extern is False
 
 
-def test_private_geschichte_geht_nicht_hinaus():
+@pytest.mark.parametrize("feld", [dict(nur_zuhause=True), dict(nachfragen_modus="aus")])
+def test_private_geschichte_geht_nicht_hinaus(feld):
     class Fremd:
         extern = True
         url = "https://api.example.com/v1"
@@ -93,7 +94,7 @@ def test_private_geschichte_geht_nicht_hinaus():
 
     def antwort(request):
         if request.url.path == "/api/worker/auftrag":
-            return httpx.Response(200, json={"id": 7, "art": "tags", "text": "Geheim", "nachfragen_modus": "aus"})
+            return httpx.Response(200, json={"id": 7, "art": "tags", "text": "Geheim"} | feld)
         ergebnisse.append(json.loads(request.content))
         return httpx.Response(200, json={"ok": True})
 

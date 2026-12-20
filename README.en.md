@@ -4,7 +4,7 @@
 
 A self-hosted memory archive: record stories from your own life, have them transcribed, and keep
 them for your family. Every day there is one question; you answer with a voice or video recording.
-The app does the rest: transcription, categories, people and places, and gentle follow-up questions.
+The app does the rest: transcription, categories, people and places.
 
 Everything runs at home. The archive is a plain folder of Markdown files plus the original
 recordings, readable without the app, still readable in 30 years.
@@ -42,7 +42,7 @@ telling your stories for. The setup code makes sure nobody else can claim a fres
 |---|---|---|
 | `app` | web UI, archive, login | – |
 | `worker` | transcription with Whisper | remove `worker` from `COMPOSE_PROFILES` |
-| `ollama` | categories, people/places, follow-up questions | remove `ki` from `COMPOSE_PROFILES` |
+| `ollama` | categories, people and places | remove `ki` from `COMPOSE_PROFILES` |
 
 With an NVIDIA GPU (NVIDIA Container Toolkit required):
 
@@ -51,7 +51,7 @@ docker compose -f compose.yaml -f compose.gpu.yaml up -d
 ```
 
 On first start the worker downloads the Whisper model (~1.5 GB) and the language model (~5 GB).
-Rough speed for one minute of speech: ~5 s transcription and ~30 s for follow-up questions on a
+Rough speed for one minute of speech: ~5 s transcription and ~20 s for categories, people and places on a
 6 GB GPU; on a CPU transcription takes about real time and the language model several minutes.
 On a small NAS, use `SMB_WHISPER_MODELL=small` and switch the language model off (`SMB_TAGS=0`).
 
@@ -64,7 +64,7 @@ Transcription and the language model also work through an OpenAI-compatible API
 (`SMB_ABSCHRIFT_URL`, `SMB_KI_URL`, see `.env.example`): speaches, LM Studio, vLLM, llama.cpp at
 home, or cloud services such as OpenAI, Mistral or Groq. With a cloud service your stories leave
 your home; the app shows this under Einstellungen → KI und Datenschutz, and stories marked
-“KI-Nachfragen: nie” are never sent to an external language model.
+“Nie an ein fremdes Sprachmodell schicken” (and answers from guests) are never sent to an external language model.
 
 ## Phone access and HTTPS
 

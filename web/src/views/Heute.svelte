@@ -5,7 +5,7 @@
   import FotoWahl from '../components/FotoWahl.svelte'
   import Rekorder from '../components/Rekorder.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, type Frage, type NachfrageOffen } from '../lib/api'
+  import { api, type Frage } from '../lib/api'
   import { ablage, type Wartend } from '../lib/ablage'
   import { sichern } from '../lib/upload'
   import { gehe } from '../lib/zustand.svelte'
@@ -38,35 +38,9 @@
     wartend = (await ablage.alle()).sort((a, b) => a.erstellt - b.erstellt)
   }
 
-  let nachfragen = $state<NachfrageOffen[]>([])
-  // Je Geschichte nur die erste offene Nachfrage, damit es abwechslungsreich bleibt
-  const auswahl = $derived(
-    nachfragen.filter((n, i) => nachfragen.findIndex((m) => m.geschichte_id === n.geschichte_id) === i).slice(0, 3)
-  )
-
-  async function nachfragenLaden() {
-    try {
-      nachfragen = await api.nachfragen()
-    } catch {}
-  }
-
-  async function nachfrageVerwerfen(n: NachfrageOffen) {
-    await api.nachfrageVerwerfen(n.geschichte_id, n.id)
-    await nachfragenLaden()
-  }
-
   onMount(() => {
     frageLaden()
     wartendLaden()
-    nachfragenLaden()
-    // Handy aus der Tasche, App wieder vorne: neue Nachfragen holen; sonst jede Minute
-    const sichtbar = () => document.visibilityState === 'visible' && nachfragenLaden()
-    document.addEventListener('visibilitychange', sichtbar)
-    const uhr = window.setInterval(() => document.visibilityState === 'visible' && nachfragenLaden(), 60000)
-    return () => {
-      document.removeEventListener('visibilitychange', sichtbar)
-      clearInterval(uhr)
-    }
   })
 
   function andereFrage() {
@@ -211,24 +185,6 @@
     <p class="leise mitte klein stand">{gesamt - offen} von {gesamt} Fragen beantwortet</p>
   {/if}
 
-  {#if nachfragen.length}
-    <section>
-      <h2>Nachfragen zu deinen Geschichten</h2>
-      {#each auswahl as n (n.id)}
-        <div class="karte nachfrage">
-          <p class="leise klein">zu „{n.titel}“</p>
-          <p class="text">{n.text}</p>
-          <div class="knoepfe">
-            <a class="knopf haupt" href="#/geschichte/{n.geschichte_id}?nachfrage={n.id}">Beantworten</a>
-            <button class="leise" onclick={() => nachfrageVerwerfen(n)}>Nicht fragen</button>
-          </div>
-        </div>
-      {/each}
-      {#if nachfragen.length > auswahl.length}
-        <p class="leise klein">Noch {nachfragen.length - auswahl.length} weitere in den einzelnen Geschichten.</p>
-      {/if}
-    </section>
-  {/if}
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
 {/if}
 
@@ -238,15 +194,6 @@
   }
   .stand {
     margin: 1.5rem 0 2rem;
-  }
-  .nachfrage p {
-    margin: 0 0 0.3rem;
-  }
-  .nachfrage .text {
-    font-family: var(--erzaehlschrift);
-    font-size: 1.15rem;
-    line-height: 1.4;
-    margin-bottom: 0.9rem;
   }
   .warnung {
     border: 2px solid var(--gelb);

@@ -160,6 +160,23 @@ input[type='range'] {
   accent-color: var(--akzent);
 }
 
+/* Ankreuzfeld mit Text daneben */
+label.haken {
+  display: flex;
+  flex-direction: row;
+  gap: 0.7rem;
+  align-items: flex-start;
+  font-weight: 400;
+  margin: 1rem 0;
+}
+
+label.haken input {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.1rem;
+  flex: none;
+}
+
 textarea {
   width: 100%;
   line-height: 1.6;

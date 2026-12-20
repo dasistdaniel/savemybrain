@@ -30,9 +30,7 @@ from smb_shared.archive import (
     PAPIERKORB,
     fotos_von,
     namen_aufraeumen,
-    NACHFRAGEN_MODI,
-    nachfragen_von,
-    offene_nachfragen,
+    nur_zuhause,
     tags_aufraeumen,
     whisper_hinweis,
 )
@@ -60,14 +58,10 @@ class Einrichtung(BaseModel):
     code: str
     name: str = Field(min_length=1, max_length=60)
     passwort: str = Field(min_length=8, max_length=200)
-    rolle: str = ""
-    publikum: str = "Kinder"
 
 
 class Profil(BaseModel):
     anzeigename: str | None = Field(default=None, min_length=1, max_length=60)
-    rolle: str
-    publikum: str
 
 
 class PasswortAendern(BaseModel):
@@ -122,8 +116,6 @@ class KatalogImport(BaseModel):
 
 class NeueAufnahme(BaseModel):
     upload_id: str
-    # Antwort auf eine KI-Nachfrage zu dieser Geschichte
-    nachfrage_id: str | None = Field(default=None, max_length=20)
 
 
 class NeuesFoto(BaseModel):
@@ -151,7 +143,8 @@ class Aenderung(BaseModel):
     freigabe: str | None = None
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] | None = Field(default=None, max_length=50)
-    nachfragen_modus: str | None = None
+    # an kein fremdes Sprachmodell schicken
+    nur_zuhause: bool | None = None
 
 
 class Ergebnis(BaseModel):
@@ -160,9 +153,6 @@ class Ergebnis(BaseModel):
     # nur bei Aufträgen der Art "tags"
     kategorie: str | None = None
     tags: list[str] = Field(default_factory=list)
-    # nur bei Aufträgen der Art "nachfragen"
-    sensibel: bool = False
-    fragen: list[str] = Field(default_factory=list, max_length=10)
     # nur bei Aufträgen der Art "personen"
     personen: list[str] = Field(default_factory=list, max_length=40)
     orte: list[str] = Field(default_factory=list, max_length=40)
@@ -302,14 +292,10 @@ def create_app(s: Settings) -> FastAPI:
         if not hmac.compare_digest(daten.code.strip().upper().encode(), richtig.encode()):
             fehlversuch(request)
             raise HTTPException(403, "Der Einrichtungscode stimmt nicht. Er steht im Log der App.")
-        if daten.rolle not in kontodatei.ROLLEN or daten.publikum not in kontodatei.PUBLIKUM:
-            raise HTTPException(422, "Unbekannte Auswahl")
         name = " ".join(daten.name.split())
         konto.user = slugify(name, 30)
         konto.anzeigename = name
         konto.passwort_hash = auth.hash_passwort(daten.passwort)
-        konto.rolle = daten.rolle
-        konto.publikum = daten.publikum
         kontodatei.speichern(s.daten, konto)
         kontodatei.code_entfernen(s.daten)
         sitzung_starten(response)
@@ -319,22 +305,14 @@ def create_app(s: Settings) -> FastAPI:
     def profil_lesen(user: str = Depends(aktueller_user)):
         return {
             "anzeigename": konto.anzeigename,
-            "rolle": konto.rolle,
-            "publikum": konto.publikum,
             # Kommen Name und Passwort aus der .env, lassen sie sich hier nicht ändern
             "aus_env": konto.aus_env,
-            "rollen": list(kontodatei.ROLLEN),
-            "publikum_wahl": list(kontodatei.PUBLIKUM),
         }
 
     @app.put("/api/profil")
     def profil_speichern(daten: Profil, user: str = Depends(aktueller_user)):
-        if daten.rolle not in kontodatei.ROLLEN or daten.publikum not in kontodatei.PUBLIKUM:
-            raise HTTPException(422, "Unbekannte Auswahl")
         if daten.anzeigename and not konto.aus_env:
             konto.anzeigename = " ".join(daten.anzeigename.split())
-        konto.rolle = daten.rolle
-        konto.publikum = daten.publikum
         kontodatei.speichern(s.daten, konto)
         return profil_lesen(user)
 
@@ -470,8 +448,8 @@ def create_app(s: Settings) -> FastAPI:
                     ordner = None  # Geschichte gibt es nicht mehr: neue anlegen
             if ordner is None:
                 ordner = archiv.create_story(r["user"], f"{name}: {r['frage']}"[:200], frage=r["frage"])
-                # Nachfragen der KI sind für den Erzähler gedacht, nicht für Gäste
-                archiv.update_meta(ordner, r["user"], nachfragen_modus="aus")
+                # Was Gäste erzählen, geht an kein fremdes Sprachmodell
+                archiv.update_meta(ordner, r["user"], nur_zuhause=True)
             archiv.add_recording(ordner, quelle, mime, name, name, zusatz=zusatz)
             db.run("DELETE FROM uploads WHERE id=?", daten.upload_id)
             gid = index_story(db, archiv, r["user"], ordner)
@@ -774,6 +752,7 @@ def create_app(s: Settings) -> FastAPI:
                     "text": sf.erzaehlt(a["datei"]),
                     "url": f"/api/geschichten/{gid}/dateien/{a['datei']}",
                     "vtt": f"/api/geschichten/{gid}/dateien/{vtt}" if (ordner / vtt).exists() else None,
+                    # nur bei älteren Antworten auf Nachfragen der KI (bis 0.2.0)
                     "nachfrage": a.get("nachfrage"),
                 }
             )
@@ -790,7 +769,6 @@ def create_app(s: Settings) -> FastAPI:
             "erstellt": m.get("erstellt"),
             "pfad": archiv.rel(ordner),
             "aufnahmen": aufnahmen,
-            "nachfragen": offene_nachfragen(sf),
             "fotos": [
                 {
                     "datei": f["datei"],
@@ -802,9 +780,8 @@ def create_app(s: Settings) -> FastAPI:
                 }
                 for f in fotos_von(sf)
             ],
-            "nachfragen_modus": m.get("nachfragen_modus") or "auto",
-            "ki_sensibel": bool(m.get("ki_sensibel")),
-            # Der PC arbeitet noch an der Geschichte (Abschrift, Tags, Personen, Nachfragen)
+            "nur_zuhause": nur_zuhause(sf),
+            # Der PC arbeitet noch an der Geschichte (Abschrift, Tags, Personen)
             "in_arbeit": db.one(
                 "SELECT count(*) n FROM auftraege WHERE geschichte_id=? AND status IN ('offen','laeuft')", gid
             )["n"]
@@ -864,8 +841,6 @@ def create_app(s: Settings) -> FastAPI:
             raise HTTPException(422, "Unbekannte Freigabe")
         if "kategorie" in felder:
             felder["kategorie"] = pruefe_kategorie(felder["kategorie"], user)
-        if felder.get("nachfragen_modus") is not None and felder["nachfragen_modus"] not in NACHFRAGEN_MODI:
-            raise HTTPException(422, "Unbekannte Einstellung für Nachfragen")
         with archiv.lock:
             ordner, _ = finde(gid, user)
             try:
@@ -880,33 +855,8 @@ def create_app(s: Settings) -> FastAPI:
         quelle, mime = upload_uebernehmen(daten.upload_id, user)
         with archiv.lock:
             ordner, _ = finde(gid, user)
-            archiv.add_recording(ordner, quelle, mime, user, konto.anzeigename, nachfrage_id=daten.nachfrage_id)
+            archiv.add_recording(ordner, quelle, mime, user, konto.anzeigename)
             db.run("DELETE FROM uploads WHERE id=?", daten.upload_id)
-            index_story(db, archiv, user, ordner)
-        return detail(gid, user)
-
-    @app.get("/api/nachfragen")
-    def nachfragen_liste(user: str = Depends(aktueller_user)):
-        """Offene Nachfragen über alle Geschichten, die neuesten Geschichten zuerst."""
-        rows = db.all(
-            "SELECT id, titel, nachfragen_offen FROM geschichten WHERE user=? AND nachfragen_offen != '[]' "
-            "ORDER BY mtime DESC",
-            user,
-        )
-        return [
-            {"geschichte_id": r["id"], "titel": r["titel"], **n}
-            for r in rows
-            for n in json.loads(r["nachfragen_offen"])
-        ]
-
-    @app.post("/api/geschichten/{gid}/nachfragen/{nid}/verwerfen")
-    def nachfrage_verwerfen(gid: str, nid: str, user: str = Depends(aktueller_user)):
-        with archiv.lock:
-            ordner, _ = finde(gid, user)
-            try:
-                archiv.nachfrage_verwerfen(ordner, nid)
-            except KeyError:
-                raise HTTPException(404, "Nachfrage nicht gefunden")
             index_story(db, archiv, user, ordner)
         return detail(gid, user)
 
@@ -1006,7 +956,7 @@ def create_app(s: Settings) -> FastAPI:
     # --- Abschreib-Dienst -------------------------------------------------------
 
     def anbieter_merken(kopf: str) -> None:
-        """Der Worker sagt bei jeder Abfrage, womit er abschreibt und fragt (für die Anzeige)."""
+        """Der Worker sagt bei jeder Abfrage, womit er abschreibt und einordnet (für die Anzeige)."""
         try:
             roh = json.loads(kopf[:2000]) if kopf else {}
         except ValueError:
@@ -1028,7 +978,7 @@ def create_app(s: Settings) -> FastAPI:
     def auftrag_holen(request: Request, arten: str = "abschrift"):
         anbieter_merken(request.headers.get("X-SMB-Anbieter", ""))
         # Ältere Worker kennen nur "abschrift"; wer mehr kann, sagt es mit ?arten=abschrift,tags
-        erlaubt = [a for a in arten.split(",") if a in ("abschrift", "tags", "personen", "nachfragen")] or ["abschrift"]
+        erlaubt = [a for a in arten.split(",") if a in ("abschrift", "tags", "personen")] or ["abschrift"]
         platzhalter = ",".join("?" * len(erlaubt))
         jetzt = time.time()
         with db.conn() as c:
@@ -1042,7 +992,7 @@ def create_app(s: Settings) -> FastAPI:
                 "JOIN geschichten g ON g.id=a.geschichte_id "
                 f"WHERE a.status='offen' AND a.art IN ({platzhalter}) "
                 "AND (a.nicht_vor IS NULL OR a.nicht_vor <= ?) "
-                "ORDER BY CASE a.art WHEN 'abschrift' THEN 0 WHEN 'tags' THEN 1 WHEN 'personen' THEN 2 ELSE 3 END, "
+                "ORDER BY CASE a.art WHEN 'abschrift' THEN 0 WHEN 'tags' THEN 1 ELSE 2 END, "
                 "a.erstellt, a.id LIMIT 1",
                 (*erlaubt, jetzt),
             ).fetchone()
@@ -1054,27 +1004,6 @@ def create_app(s: Settings) -> FastAPI:
                 (jetzt, row["id"]),
             )
             c.execute("COMMIT")
-        if row["art"] == "nachfragen":
-            ordner, sf = finde(row["geschichte_id"], row["user"])
-            teile = []
-            for a in sf.aufnahmen:
-                if isinstance(a, dict) and a.get("datei") and (t := sf.erzaehlt(a["datei"])):
-                    teile.append(f"Nachfrage: {a['nachfrage']}\nAntwort: {t}" if a.get("nachfrage") else t)
-            return {
-                "id": row["id"],
-                "art": "nachfragen",
-                "geschichte_id": row["geschichte_id"],
-                "nachfragen_modus": sf.meta.get("nachfragen_modus") or "auto",
-                "titel": row["titel"],
-                "frage": row["frage"],
-                "erzaehler": konto.anzeigename,
-                "rolle": konto.rolle,
-                "publikum": konto.publikum,
-                "passiert": sf.meta.get("passiert"),
-                "text": "\n\n".join(teile)[-12000:],
-                "bisherige": [str(n.get("text")) for n in nachfragen_von(sf)],
-                "sensibel_pruefen": sf.meta.get("nachfragen_modus") != "an",
-            }
         if row["art"] == "personen":
             ordner, sf = finde(row["geschichte_id"], row["user"])
             texte = [sf.erzaehlt(a["datei"]) for a in sf.aufnahmen if isinstance(a, dict) and a.get("datei")]
@@ -1082,12 +1011,12 @@ def create_app(s: Settings) -> FastAPI:
                 "id": row["id"],
                 "art": "personen",
                 "geschichte_id": row["geschichte_id"],
-                "nachfragen_modus": sf.meta.get("nachfragen_modus") or "auto",
+                "nur_zuhause": nur_zuhause(sf),
+                # Worker bis 0.2.0 kennen nur dieses Feld
+                "nachfragen_modus": "aus" if nur_zuhause(sf) else "auto",
                 "titel": row["titel"],
                 "frage": row["frage"],
                 "erzaehler": konto.anzeigename,
-                "rolle": konto.rolle,
-                "publikum": konto.publikum,
                 "text": "\n\n".join(t for t in texte if t)[:12000],
                 "personen_bekannt": [
                     e["name"] + (f" ({e['beziehung']})" if e.get("beziehung") else "")
@@ -1103,8 +1032,9 @@ def create_app(s: Settings) -> FastAPI:
                 "id": row["id"],
                 "art": "tags",
                 "geschichte_id": row["geschichte_id"],
-                # "aus": der Worker schickt die Geschichte an keinen fremden Dienst
-                "nachfragen_modus": sf.meta.get("nachfragen_modus") or "auto",
+                "nur_zuhause": nur_zuhause(sf),
+                # Worker bis 0.2.0 kennen nur dieses Feld
+                "nachfragen_modus": "aus" if nur_zuhause(sf) else "auto",
                 "titel": row["titel"],
                 "frage": row["frage"],
                 "text": "\n\n".join(t for t in texte if t)[:12000],
@@ -1148,8 +1078,6 @@ def create_app(s: Settings) -> FastAPI:
             if row["art"] == "tags":
                 kategorie = daten.kategorie if daten.kategorie in alle_kategorien(row["user"]) else None
                 archiv.set_auto_tags(ordner, kategorie, daten.tags)
-            elif row["art"] == "nachfragen":
-                archiv.set_nachfragen(ordner, daten.fragen, daten.sensibel)
             elif row["art"] == "personen":
                 archiv.set_auto_verzeichnis(ordner, daten.personen, daten.orte)
             else:

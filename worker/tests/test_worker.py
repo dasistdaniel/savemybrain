@@ -49,13 +49,11 @@ def test_auftrag_abarbeiten(client, tmp_path):
     tagger = ErsatzTagger()
     assert ein_auftrag(client, ersatz, tagger) is True  # Tags
     assert ein_auftrag(client, ersatz, tagger) is True  # Personen und Orte
-    assert ein_auftrag(client, ersatz, tagger) is True  # Nachfragen
     assert ein_auftrag(client, ersatz, tagger) is False
-    assert tagger.texte == ["Hallo Kinder."] * 3 and ersatz.entladen == 3
+    assert tagger.texte == ["Hallo Kinder."] * 2 and ersatz.entladen == 2
     g = client.get(f"/api/geschichten/{g['id']}").json()
     assert g["tags"] == ["Kinder", "Musik"]
     assert (g["personen"], g["orte"]) == (["Mutter"], ["Hamburg"])
-    assert [n["text"] for n in g["nachfragen"]] == ["Welches Lied war das?"]
 
 
 class ErsatzTagger:
@@ -65,10 +63,6 @@ class ErsatzTagger:
     def einordnen(self, auftrag):
         self.texte.append(auftrag["text"])
         return "Gibt es nicht", ["Kinder", "Musik"]
-
-    def nachfragen(self, auftrag):
-        self.texte.append(auftrag["text"])
-        return False, ["Welches Lied war das?"]
 
     def erfassen(self, auftrag):
         self.texte.append(auftrag["text"])
@@ -116,20 +110,6 @@ def test_ollama_prompt():
     )
     assert "Kindheit, Schule" in p and "Opa" in p and "Wir..." in p and "Beantwortete Frage" not in p
 
-    t = OllamaTagger()
-    a = {"titel": "Date", "text": "Klaus fuhr.", "bisherige": ["Wer war Klaus?"], "sensibel_pruefen": False}
-    p = t.nachfragen_prompt(a)
-    assert "Wer war Klaus?" in p and "Klaus fuhr." in p and "Du-Form" in p
-
-
-def test_belastende_fragen_werden_nie_gestellt():
-    from smb_worker.core import BELASTEND
-
-    assert BELASTEND.search("Wie habt ihr den Hund begraben?")
-    assert BELASTEND.search("Wie war es, als Opa gestorben ist?")
-    assert not BELASTEND.search("Wer war Onkel Heinz?")
-    assert not BELASTEND.search("Was hast du am Baggersee gefangen?")
-
 
 def test_kaputte_datei_meldet_fehler(client):
     client.post("/api/anmelden", json={"passwort": PASSWORT})
@@ -139,20 +119,6 @@ def test_kaputte_datei_meldet_fehler(client):
     assert ein_auftrag(client, Ersatz()) is True
     a = client.get(f"/api/geschichten/{g['id']}").json()["aufnahmen"][0]
     assert a["abschrift"] == "offen"  # erst nach 3 Versuchen endgültig
-
-
-def test_nachfragen_werden_geglaettet():
-    from smb_worker.core import glaetten
-
-    assert glaetten("Wer war dieser Jens – war das ein guter Kumpel von dir?") == "Wer war dieser Jens?"
-    assert glaetten("Wie sah dein **Commodore 64** aus?") == "Wie sah dein Commodore 64 aus?"
-    assert glaetten("Wer war Holger? Und was hat er gemacht?") == "Wer war Holger?"
-    assert glaetten("Wie war die DJ-Erfahrung?") == "Wie war die DJ-Erfahrung?"
-    assert glaetten("  ") == ""
-    assert glaetten("Wie hast du Holger kennengelernt, und was hat er beigetragen?") == "Wie hast du Holger kennengelernt?"
-    assert glaetten("Wie sah Klaus aus und was hat er gearbeitet?") == "Wie sah Klaus aus?"
-    # „und“ ohne zweite Frage bleibt stehen
-    assert glaetten("Wer war bei dir und Holger dabei?") == "Wer war bei dir und Holger dabei?"
 
 
 def test_ollama_bereit_laedt_fehlendes_modell(monkeypatch):
@@ -205,14 +171,3 @@ def test_token_aus_datei(tmp_path, monkeypatch):
     (tmp_path / "worker-token").write_text("abc\n")
     monkeypatch.setenv("SMB_WORKER_TOKEN_DATEI", str(tmp_path / "worker-token"))
     assert token_holen() == "abc"
-
-
-def test_prompt_passt_zur_rolle():
-    from smb_worker.core import OllamaTagger, system_nachfragen
-
-    assert "Eine Oma" in system_nachfragen("Oma", "Enkel") and "die Enkel" in system_nachfragen("Oma", "Enkel")
-    assert "Ein Mensch" in system_nachfragen("", "Familie")
-    assert "Vater" not in system_nachfragen("", "Kinder")
-    t = OllamaTagger()
-    assert "„deine Mutter“" in t.nachfragen_prompt({"erzaehler": "Anna", "text": "x", "publikum": "Kinder"})
-    assert "„deine Mutter“" not in t.nachfragen_prompt({"erzaehler": "Anna", "text": "x", "publikum": "Enkel"})

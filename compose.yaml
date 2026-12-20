@@ -11,7 +11,7 @@
 #
 # Welche Dienste laufen, steht in COMPOSE_PROFILES in der .env:
 #   worker      Abschreib-Dienst (Whisper) auf diesem Rechner
-#   ki          Ollama für Kategorien, Personen/Orte und Nachfragen
+#   ki          Ollama für Kategorien, Personen und Orte
 # Ohne "worker" läuft nur die App, z. B. wenn der Abschreib-Dienst auf einem anderen Rechner läuft.
 services:
   app:

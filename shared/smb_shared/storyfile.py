@@ -44,6 +44,8 @@ FELDER = [
     "freigabe",
     "erstellt",
     "ki_tags",
+    "nur_zuhause",
+    # bis Version 0.2.0: Nachfragen der KI, stehen noch in älteren Dateien
     "nachfragen_modus",
     "nachfragen",
     "ki_nachfragen",
@@ -55,6 +57,7 @@ FELDER = [
 ]
 
 
+# Steht nur über älteren Antworten, als die KI noch nachfragte (bis Version 0.2.0)
 NACHFRAGE = "*Nachfrage: "
 
 
@@ -142,12 +145,11 @@ class StoryFile:
                 break
         self.body = "\n".join(zeilen)
 
-    def add_block(self, datei: str, ueberschrift: str, link_text: str, nachfrage: str | None = None) -> None:
-        frage = f"{NACHFRAGE}{nachfrage.strip()}*\n" if nachfrage else ""
+    def add_block(self, datei: str, ueberschrift: str, link_text: str) -> None:
         block = (
             f"<!-- aufnahme: {datei} -->\n"
             f"## {ueberschrift}\n"
-            f"{frage}"
+            f""
             f"[{link_text}]({datei})\n\n"
             f"{PLATZHALTER}\n"
             f"<!-- /aufnahme -->\n"

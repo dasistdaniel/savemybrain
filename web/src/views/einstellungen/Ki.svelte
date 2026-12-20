@@ -23,7 +23,7 @@
 </script>
 
 <p class="leise">
-  Welche Dienste deine Aufnahmen abschreiben und Nachfragen stellen. Einstellen lässt sich das in der .env des
+  Welche Dienste deine Aufnahmen abschreiben und einordnen. Einstellen lässt sich das in der .env des
   Abschreib-Dienstes.
 </p>
 
@@ -35,8 +35,8 @@
   {#if extern}
     <p class="karte warnung">
       <strong>Deine Geschichten verlassen das Haus.</strong> Mindestens ein Dienst läuft bei einem fremden Anbieter.
-      Geschichten, bei denen „KI-Nachfragen: nie“ eingestellt ist, schickt der Abschreib-Dienst nicht an ein fremdes
-      Sprachmodell. Die Abschrift selbst geht bei einem fremden Anbieter aber für alle Aufnahmen hinaus.
+      Was Gäste erzählen und Geschichten, bei denen du „Nie an ein fremdes Sprachmodell schicken“ angehakt hast,
+      bekommt kein fremdes Sprachmodell. Die Abschrift selbst geht bei einem fremden Anbieter aber für alle Aufnahmen hinaus.
     </p>
   {:else}
     <p class="karte">Alles bleibt bei dir: Abschrift und Sprachmodell laufen im eigenen Netz.</p>
@@ -54,7 +54,7 @@
       {#if stand.ki}
         {stand.ki.modell} auf {wo(stand.ki)}
         {#if stand.ki.extern}<span class="marke">außer Haus</span>{/if}
-      {:else}aus (keine Kategorien, Personen/Orte und Nachfragen){/if}
+      {:else}aus (keine Kategorien, Personen und Orte){/if}
     </dd>
   </dl>
   <p class="leise klein">Zuletzt gemeldet: {zuletzt}</p>

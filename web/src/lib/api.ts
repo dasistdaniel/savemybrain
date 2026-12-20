@@ -11,6 +11,7 @@ export type Aufnahme = {
   text: string | null
   url: string
   vtt: string | null
+  /** nur bei älteren Antworten auf Nachfragen der KI */
   nachfrage: string | null
 }
 
@@ -68,10 +69,6 @@ export type Foto = {
   gross: string
 }
 
-export type Nachfrage = { id: string; text: string }
-export type NachfrageOffen = Nachfrage & { geschichte_id: string; titel: string }
-export type NachfragenModus = 'auto' | 'an' | 'aus'
-
 export type Geschichte = {
   id: string
   titel: string
@@ -85,11 +82,10 @@ export type Geschichte = {
   erstellt: string
   pfad: string
   aufnahmen: Aufnahme[]
-  nachfragen: Nachfrage[]
   fotos: Foto[]
   in_arbeit: boolean
-  nachfragen_modus: NachfragenModus
-  ki_sensibel: boolean
+  /** geht an kein fremdes Sprachmodell */
+  nur_zuhause: boolean
 }
 
 export type GeschichteKurz = {
@@ -135,14 +131,10 @@ async function anfrage<T>(methode: string, pfad: string, daten?: unknown): Promi
 
 export type Profil = {
   anzeigename: string
-  rolle: string
-  publikum: string
   aus_env: boolean
-  rollen: string[]
-  publikum_wahl: string[]
 }
 
-export type EinrichtungDaten = { code: string; name: string; passwort: string; rolle: string; publikum: string }
+export type EinrichtungDaten = { code: string; name: string; passwort: string }
 
 export type KatalogFrage = { text: string; zuerst: boolean; beantwortet: boolean }
 export type KatalogAbschnitt = { name: string; fragen: KatalogFrage[] }
@@ -168,8 +160,7 @@ export const api = {
   einrichtungNoetig: () => anfrage<{ noetig: boolean }>('GET', '/api/einrichtung'),
   einrichten: (d: EinrichtungDaten) => anfrage<Ich>('POST', '/api/einrichtung', d),
   profil: () => anfrage<Profil>('GET', '/api/profil'),
-  profilSpeichern: (d: { anzeigename?: string; rolle: string; publikum: string }) =>
-    anfrage<Profil>('PUT', '/api/profil', d),
+  profilSpeichern: (anzeigename: string) => anfrage<Profil>('PUT', '/api/profil', { anzeigename }),
   passwortAendern: (alt: string, neu: string) => anfrage('POST', '/api/passwort', { alt, neu }),
   ich: () => anfrage<Ich>('GET', '/api/ich'),
   anmelden: (passwort: string) => anfrage<Ich>('POST', '/api/anmelden', { passwort }),
@@ -212,20 +203,17 @@ export const api = {
     }),
   aendern: (
     id: string,
-    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'freigabe' | 'kategorie' | 'tags' | 'nachfragen_modus'>>
+    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'freigabe' | 'kategorie' | 'tags' | 'nur_zuhause'>>
   ) =>
     anfrage<Geschichte>('PATCH', `/api/geschichten/${id}`, d),
-  aufnahmeDazu: (id: string, upload_id: string, nachfrage_id: string | null = null) =>
-    anfrage<Geschichte>('POST', `/api/geschichten/${id}/aufnahmen`, { upload_id, nachfrage_id }),
+  aufnahmeDazu: (id: string, upload_id: string) =>
+    anfrage<Geschichte>('POST', `/api/geschichten/${id}/aufnahmen`, { upload_id }),
   fotoDazu: (id: string, upload_id: string, beschreibung = '') =>
     anfrage<Geschichte>('POST', `/api/geschichten/${id}/fotos`, { upload_id, beschreibung }),
   fotoAendern: (id: string, datei: string, beschreibung: string) =>
     anfrage<Geschichte>('PATCH', `/api/geschichten/${id}/fotos/${encodeURIComponent(datei)}`, { beschreibung }),
   fotoEntfernen: (id: string, datei: string) =>
     anfrage<Geschichte>('DELETE', `/api/geschichten/${id}/fotos/${encodeURIComponent(datei)}`),
-  nachfragen: () => anfrage<NachfrageOffen[]>('GET', '/api/nachfragen'),
-  nachfrageVerwerfen: (id: string, nid: string) =>
-    anfrage<Geschichte>('POST', `/api/geschichten/${id}/nachfragen/${nid}/verwerfen`),
   kategorien: () => anfrage<{ kategorien: string[]; tags: string[] }>('GET', '/api/kategorien'),
   namen: () => anfrage<{ namen: string[] }>('GET', '/api/namen'),
   namenSpeichern: (namen: string[]) => anfrage<{ namen: string[] }>('PUT', '/api/namen', { namen }),

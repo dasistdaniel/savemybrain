@@ -160,7 +160,7 @@ def test_kategorie_und_tags(angemeldet, client, worker_kopf):
 
 
 def _abarbeiten(client, worker_kopf, art, **ergebnis):
-    a = client.post("/api/worker/auftrag?arten=abschrift,tags,nachfragen", headers=worker_kopf).json()
+    a = client.post("/api/worker/auftrag?arten=abschrift,tags", headers=worker_kopf).json()
     assert a["art"] == art, a
     r = client.post(f"/api/worker/auftrag/{a['id']}/ergebnis", headers=worker_kopf, json=ergebnis)
     assert r.status_code == 200, r.text
@@ -211,13 +211,13 @@ def test_einladung(angemeldet, client, worker_kopf, settings):
     assert sf.aufnahmen[1]["gast"] is True and str(sf.aufnahmen[1]["einladung"]) == str(e["id"]) and sf.aufnahmen[1]["zustimmung"]
     assert sf.aufnahmen[1]["datei"].endswith("_thomas-m.webm") and "## Thomas M. erzählt am" in sf.body
 
-    # Freie Frage: neue Geschichte, ohne KI-Nachfragen; weitere Antworten kommen dazu
+    # Freie Frage: neue Geschichte, die im Haus bleibt; weitere Antworten kommen dazu
     for inhalt in (b"S1", b"S2"):
         uid = _gast_hochladen(gast, frei["token"], inhalt)
         gast.post(f"/api/einladung/{frei['token']}/antwort", json={"upload_id": uid, "zustimmung": True})
     neu = [x for x in c.get("/api/geschichten").json() if x["id"] != g["id"]]
     assert len(neu) == 1 and neu[0]["titel"] == "Sven: Wie war unsere Schulzeit?" and neu[0]["n_aufnahmen"] == 2
-    assert c.get(f"/api/geschichten/{neu[0]['id']}").json()["nachfragen_modus"] == "aus"
+    assert c.get(f"/api/geschichten/{neu[0]['id']}").json()["nur_zuhause"] is True
     assert c.get("/api/einladungen").json()[0]["geschichte_id"] == neu[0]["id"]
 
     # Bilder sind keine Antwort
@@ -294,38 +294,38 @@ def test_personen_und_orte(angemeldet, client, worker_kopf, settings):
     assert (g["personen"], g["orte"]) == (["Thomas"], ["Zandvoort", "Amsterdam"])
 
 
-def test_nachfragen(angemeldet, client, worker_kopf):
+def test_fruehere_nachfragen(angemeldet, client, worker_kopf, settings):
+    """Bis 0.2.0 stellte die KI Nachfragen: Antworten bleiben lesbar, neue Fragen gibt es nicht."""
     c = angemeldet
     g = c.post("/api/geschichten", json={"upload_id": hochladen(c, b"A"), "titel": "Erstes Date"}).json()
+    pfad = settings.archiv / g["pfad"] / "geschichte.md"
+    sf = StoryFile.load(pfad)
+    offen = [{"id": "abc123", "text": "Was gab es zu essen?", "status": "offen"}]
+    sf.meta.update(nachfragen=offen, nachfragen_modus="aus")
+    sf.aufnahmen[0]["nachfrage"] = "Wer war Klaus?"
+    sf.body = sf.body.replace("[Aufnahme anhören]", "*Nachfrage: Wer war Klaus?*\n[Aufnahme anhören]")
+    sf.save(pfad)
     _abarbeiten(client, worker_kopf, "abschrift", segmente=SEG)
-    _abarbeiten(client, worker_kopf, "tags", tags=["Date"])
-    a = _abarbeiten(client, worker_kopf, "nachfragen", fragen=["Wer war Klaus?", "Wer war Klaus?", "Was gab es zu essen?"])
-    assert a["text"] == "Das war im Sommer 98." and a["sensibel_pruefen"] is True and a["bisherige"] == []
+    [a] = c.get(f"/api/geschichten/{g['id']}").json()["aufnahmen"]
+    assert (a["nachfrage"], a["text"]) == ("Wer war Klaus?", "Das war im Sommer 98.")
+    assert "*Nachfrage: Wer war Klaus?*" in StoryFile.load(pfad).body
 
-    g = c.get(f"/api/geschichten/{g['id']}").json()
-    assert [n["text"] for n in g["nachfragen"]] == ["Wer war Klaus?", "Was gab es zu essen?"]
-    offen = c.get("/api/nachfragen").json()
-    assert [(n["titel"], n["text"]) for n in offen] == [("Erstes Date", "Wer war Klaus?"), ("Erstes Date", "Was gab es zu essen?")]
+    # "Nie" hieß auch: an kein fremdes Sprachmodell. Das gilt weiter, bis man es ändert
+    t = client.post("/api/worker/auftrag?arten=tags", headers=worker_kopf).json()
+    assert t["nur_zuhause"] is True and t["nachfragen_modus"] == "aus"
+    g = c.patch(f"/api/geschichten/{g['id']}", json={"nur_zuhause": False}).json()
+    assert g["nur_zuhause"] is False and "nachfragen_modus" not in StoryFile.load(pfad).meta
+    g = c.patch(f"/api/geschichten/{g['id']}", json={"nur_zuhause": True, "titel": "Date"}).json()
+    assert g["nur_zuhause"] is True
+    # Der Rest der Datei bleibt, wie er war
+    assert StoryFile.load(settings.archiv / g["pfad"] / "geschichte.md").meta["nachfragen"] == offen
 
-    # Verwerfen
-    klaus, essen = g["nachfragen"]
-    g = c.post(f"/api/geschichten/{g['id']}/nachfragen/{essen['id']}/verwerfen").json()
-    assert [n["text"] for n in g["nachfragen"]] == ["Wer war Klaus?"]
 
-    # Beantworten: neue Aufnahme an derselben Geschichte, Frage steht darüber
-    g = c.post(f"/api/geschichten/{g['id']}/aufnahmen", json={"upload_id": hochladen(c, b"B"), "nachfrage_id": klaus["id"]}).json()
-    assert g["nachfragen"] == [] and g["aufnahmen"][1]["nachfrage"] == "Wer war Klaus?"
-    _abarbeiten(client, worker_kopf, "abschrift", segmente=[{"start": 0, "end": 1, "text": "Mein Kumpel."}])
-    g = c.get(f"/api/geschichten/{g['id']}").json()
-    assert g["aufnahmen"][1]["text"] == "Mein Kumpel."
+def test_alte_auftraege_fuer_nachfragen_verschwinden(tmp_path):
+    from smb_server.db import DB
 
-    # Danach fragt die KI erneut, kennt aber die alten Fragen
-    a = _abarbeiten(client, worker_kopf, "nachfragen", fragen=["Was gab es zu essen?", "Wo war das?"])
-    assert "Nachfrage: Wer war Klaus?\nAntwort: Mein Kumpel." in a["text"]
-    assert a["bisherige"] == ["Wer war Klaus?", "Was gab es zu essen?"]
-    g = c.get(f"/api/geschichten/{g['id']}").json()
-    assert [n["text"] for n in g["nachfragen"]] == ["Wo war das?"]
-    assert client.post("/api/worker/auftrag?arten=abschrift,tags,nachfragen", headers=worker_kopf).status_code == 204
+    DB(tmp_path / "x.db").run("INSERT INTO auftraege (art, geschichte_id, datei) VALUES ('nachfragen', 'g', '')")
+    assert DB(tmp_path / "x.db").one("SELECT count(*) n FROM auftraege")["n"] == 0
 
 
 def _jpeg(breite=2000, hoehe=1000, datum="1998:07:12 14:30:00") -> bytes:
@@ -379,36 +379,12 @@ def test_leere_abschrift_geht_nicht_ans_modell(angemeldet, client, worker_kopf):
     _abarbeiten(client, worker_kopf, "abschrift", segmente=[])
     a = angemeldet.get(f"/api/geschichten/{g['id']}").json()["aufnahmen"][0]
     assert a["abschrift"] == "fertig" and a["text"] is None
-    # Abschrift fertig, aber Tags, Personen und Nachfragen stehen noch aus
+    # Abschrift fertig, aber Tags und Personen stehen noch aus
     assert angemeldet.get(f"/api/geschichten/{g['id']}").json()["in_arbeit"] is True
     t = _abarbeiten(client, worker_kopf, "tags")
     assert t["text"] == ""
     _personen_auftrag(client, worker_kopf)
-    _abarbeiten(client, worker_kopf, "nachfragen")
     assert angemeldet.get(f"/api/geschichten/{g['id']}").json()["in_arbeit"] is False
-
-
-def test_nachfragen_belastend_und_aus(angemeldet, client, worker_kopf):
-    c = angemeldet
-    g = c.post("/api/geschichten", json={"upload_id": hochladen(c, b"A"), "titel": "Abschied"}).json()
-    _abarbeiten(client, worker_kopf, "abschrift", segmente=SEG)
-    _abarbeiten(client, worker_kopf, "tags")
-    _abarbeiten(client, worker_kopf, "nachfragen", sensibel=True, fragen=["Wie ging es dir?"])
-    g = c.get(f"/api/geschichten/{g['id']}").json()
-    assert g["nachfragen"] == [] and g["ki_sensibel"] is True
-
-    # Ausdrücklich gewünscht: KI fragt erneut, ohne Prüfung
-    g = c.patch(f"/api/geschichten/{g['id']}", json={"nachfragen_modus": "an"}).json()
-    assert g["nachfragen_modus"] == "an" and g["ki_sensibel"] is False
-    a = _abarbeiten(client, worker_kopf, "nachfragen", fragen=["Wo war das?"])
-    assert a["sensibel_pruefen"] is False
-
-    # Aus: keine weiteren Aufträge, auch nach einer Ergänzung
-    c.patch(f"/api/geschichten/{g['id']}", json={"nachfragen_modus": "aus"})
-    c.post(f"/api/geschichten/{g['id']}/aufnahmen", json={"upload_id": hochladen(c, b"B")})
-    _abarbeiten(client, worker_kopf, "abschrift", segmente=SEG)
-    assert client.post("/api/worker/auftrag?arten=abschrift,tags,nachfragen", headers=worker_kopf).status_code == 204
-    assert c.patch(f"/api/geschichten/{g['id']}", json={"nachfragen_modus": "egal"}).status_code == 422
 
 
 def test_nach_fehler_erst_spaeter_wiederholen(angemeldet, client, worker_kopf):

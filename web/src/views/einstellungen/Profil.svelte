@@ -5,8 +5,6 @@
 
   let p = $state<Profil | null>(null)
   let anzeigename = $state('')
-  let rolle = $state('')
-  let publikum = $state('Kinder')
   let meldung = $state('')
   let fehler = $state('')
 
@@ -19,8 +17,6 @@
   function uebernehmen(x: Profil) {
     p = x
     anzeigename = x.anzeigename
-    rolle = x.rolle
-    publikum = x.publikum
   }
 
   onMount(async () => {
@@ -35,7 +31,7 @@
     e.preventDefault()
     meldung = fehler = ''
     try {
-      uebernehmen(await api.profilSpeichern({ anzeigename: p?.aus_env ? undefined : anzeigename, rolle, publikum }))
+      uebernehmen(await api.profilSpeichern(anzeigename))
       if (zustand.ich) zustand.ich.anzeigename = anzeigename
       meldung = 'Gespeichert.'
     } catch (err) {
@@ -67,20 +63,7 @@
       <input bind:value={anzeigename} maxlength="60" required disabled={p.aus_env} />
       {#if p.aus_env}<span class="leise klein">Steht in der .env (SMB_ANZEIGENAME).</span>{/if}
     </label>
-    <label>
-      Du erzählst als
-      <select bind:value={rolle}>
-        {#each p.rollen as r (r)}<option value={r}>{r || 'keine Angabe'}</option>{/each}
-      </select>
-    </label>
-    <label>
-      Für deine
-      <select bind:value={publikum}>
-        {#each p.publikum_wahl as w (w)}<option value={w}>{w}</option>{/each}
-      </select>
-      <span class="leise klein">Damit die Nachfragen der KI zu dir passen.</span>
-    </label>
-    <button class="haupt">Speichern</button>
+    {#if !p.aus_env}<button class="haupt">Speichern</button>{/if}
     {#if meldung}<p class="leise">{meldung}</p>{/if}
     {#if fehler}<p class="fehler">{fehler}</p>{/if}
   </form>

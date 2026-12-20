@@ -1,9 +1,9 @@
-"""Das Konto des Erzählers: Name, Passwort und Profil (für wen erzählt wird).
+"""Das Konto des Erzählers: Name und Passwort.
 
 Liegt in daten/konto.json und wird beim ersten Aufruf im Browser angelegt.
 Bestehende Installationen können Name und Passwort-Hash weiter über die .env setzen
 (SMB_USER, SMB_ANZEIGENAME, SMB_PASSWORT_HASH); dann gilt die .env und das Passwort
-lässt sich nicht in der App ändern. Das Profil (Rolle, Publikum) liegt immer in konto.json.
+lässt sich nicht in der App ändern.
 
 Damit niemand Fremdes eine frisch gestartete Instanz übernimmt, braucht die Einrichtung
 einen Code, der nur im Log der App steht.
@@ -22,8 +22,6 @@ log = logging.getLogger("smb_server")
 
 KONTO_DATEI = "konto.json"
 CODE_DATEI = "einrichtungscode"
-ROLLEN = ("", "Vater", "Mutter", "Opa", "Oma")
-PUBLIKUM = ("Kinder", "Enkel", "Familie")
 
 
 @dataclass
@@ -31,8 +29,6 @@ class Konto:
     user: str = ""
     anzeigename: str = ""
     passwort_hash: str = ""
-    rolle: str = ""
-    publikum: str = "Kinder"
     # True: Name und Passwort kommen aus der .env
     aus_env: bool = False
 
@@ -57,7 +53,7 @@ def laden(daten: Path, user: str = "", anzeigename: str = "", passwort_hash: str
     datei = daten / KONTO_DATEI
     if datei.exists():
         roh = json.loads(datei.read_text())
-        k = Konto(**{f: roh[f] for f in ("user", "anzeigename", "passwort_hash", "rolle", "publikum") if f in roh})
+        k = Konto(**{f: roh[f] for f in ("user", "anzeigename", "passwort_hash") if f in roh})
     if passwort_hash:
         k.user = user or k.user or "ich"
         k.anzeigename = anzeigename or k.anzeigename or k.user.capitalize()

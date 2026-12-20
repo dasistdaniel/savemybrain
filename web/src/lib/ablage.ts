@@ -18,8 +18,6 @@ export type Wartend = {
   tags?: string[]
   /** … oder Ergänzung zu einer bestehenden */
   geschichteId?: string
-  /** Antwort auf eine KI-Nachfrage dieser Geschichte */
-  nachfrageId?: string | null
   /** Fotos, die zur Geschichte gehören */
   fotos?: Blob[]
   /** Aufnahme ist schon oben, nur die Fotos fehlen noch */

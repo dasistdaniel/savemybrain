@@ -218,55 +218,13 @@ class OpenAITranscriber:
 class Tagger(Protocol):
     def einordnen(self, auftrag: dict) -> tuple[str | None, list[str]]: ...
 
-    def nachfragen(self, auftrag: dict) -> tuple[bool, list[str]]: ...
-
     def erfassen(self, auftrag: dict) -> tuple[list[str], list[str]]: ...
-
-
-# Wer erzählt und für wen: kommt aus dem Profil in der App (Einstellungen → Profil)
-WER = {"Vater": "Ein Vater", "Mutter": "Eine Mutter", "Opa": "Ein Opa", "Oma": "Eine Oma"}
-FUER_WEN = {"Kinder": "die eigenen Kinder", "Enkel": "die Enkel", "Familie": "die Familie"}
-
-
-def system_nachfragen(rolle: str = "", publikum: str = "Kinder") -> str:
-    """Ohne Pronomen formuliert, damit es für jede Rolle passt."""
-    wer = WER.get(rolle, "Ein Mensch")
-    fuer = FUER_WEN.get(publikum, "die Familie")
-    return (
-        f"Du bist ein erfahrener, warmherziger Biograf. {wer} erzählt Geschichten aus dem eigenen Leben, "
-        f"damit {fuer} später mehr davon wissen. Nach jeder Geschichte stellst du Nachfragen, "
-        "die zum Weitererzählen bringen: neugierig, konkret, wie im echten Gespräch. Antworte nur mit JSON."
-    )
 
 
 SYSTEM_TAGS = (
     "Du ordnest Erinnerungen aus einem privaten Familienarchiv ein. "
     "Ein Mensch erzählt darin Geschichten aus dem eigenen Leben für die Familie. "
     "Antworte nur mit JSON."
-)
-
-
-def glaetten(frage: str) -> str:
-    """Eine Nachfrage auf eine einzige, schlichte Frage kürzen.
-
-    Modelle hängen gern nach einem Gedankenstrich oder Fragezeichen eine zweite Frage an
-    („Wer war Jens – war das ein Kumpel von dir?“) und setzen Markdown-Sternchen.
-    """
-    f = " ".join(re.sub(r"[*_`]+", "", frage).split())
-    f = re.split(r"\s[–—-]\s", f, maxsplit=1)[0]
-    # „Wie hast du Holger kennengelernt, und was hat er …?“ → nur der erste Teil
-    f = re.split(r",? und (?=(wie|was|wer|wo|wann|warum|wieso|weshalb|welche[nrms]?|hat|hast|hatte|war|gab)\b)", f, maxsplit=1, flags=re.I)[0]
-    if "?" in f:
-        f = f[: f.index("?")]
-    f = f.rstrip(" ,;:.!")
-    return f + "?" if f else ""
-
-
-# Nachfragen mit diesen Wörtern werden nie gestellt, egal was das Modell meint
-BELASTEND = re.compile(
-    r"\b(tod|tot|tote[nr]?|sterben|starb|gestorben|verstorben|stirbt|beerdig\w*|begr(a|ä)b\w*|grab|trauer\w*|"
-    r"verlust|verloren|abschied\w*|krebs|krankheit|krank|unfall|fehlgeburt|sternenkind\w*|weinen|geweint)\b",
-    re.I,
 )
 
 
@@ -310,7 +268,7 @@ class OllamaTagger:
         """Ist Ollama erreichbar und das Modell da? Fehlt es, wird es einmal heruntergeladen.
 
         Das Ergebnis gilt `abstand` Sekunden, damit nicht vor jedem Auftrag gefragt wird.
-        So muss niemand etwas einstellen: Läuft Ollama mit, gibt es Tags und Nachfragen, sonst nur Abschriften.
+        So muss niemand etwas einstellen: Läuft Ollama mit, gibt es Tags, Personen und Orte, sonst nur Abschriften.
         """
         import time
 
@@ -432,76 +390,6 @@ class OllamaTagger:
 
         return gefiltert(antwort.get("personen"), True), gefiltert(antwort.get("orte"), False)
 
-    def nachfragen_prompt(self, a: dict) -> str:
-        erzaehler = a.get("erzaehler") or "der Erzähler"
-        teile = [f"Erzähler: {erzaehler}", f"Titel: {a.get('titel') or ''}"]
-        if a.get("frage"):
-            teile.append(f"Beantwortete Frage: {a['frage']}")
-        if a.get("passiert"):
-            teile.append(f"Wann das war: {a['passiert']}")
-        teile.append(
-            "Erzählung (automatisch abgeschrieben, Namen und einzelne Wörter können falsch erkannt sein):\n"
-            f"{a.get('text') or ''}"
-        )
-        if a.get("bisherige"):
-            teile.append("Diese Nachfragen gab es schon, nichts davon wiederholen:\n- " + "\n- ".join(a["bisherige"]))
-        regeln = [
-            f"Stelle 3 Nachfragen an {erzaehler}, in natürlichem, gesprochenem Deutsch, in Du-Form.",
-            "Gute Nachfragen öffnen eine neue kleine Geschichte: Wer war dieser Mensch, wie war er? "
-            "Wie sah es dort aus, wie lief ein typischer Tag oder Abend ab? Wie kam es dazu, wie ging es weiter? "
-            "Was hast du damals gedacht oder gefühlt? Wie war das in dieser Zeit (Jahrzehnt, Ort, Alter)?",
-            "Knüpfe an etwas an, das in der Erzählung nur kurz vorkommt und mehr Geschichte verspricht, "
-            "vor allem an Menschen. Nicht an Nebensächlichkeiten, Missgeschicke oder einzelne Wörter.",
-            *(
-                # Wer für die Kinder erzählt, nennt die eigenen Eltern oft „Oma“ und „Opa“
-                [f"Sprich die Eltern von {erzaehler} als „deine Mutter“ und „dein Vater“ an, auch wenn sie in der "
-                 "Erzählung „Oma“ und „Opa“ heißen."]
-                if a.get("publikum", "Kinder") == "Kinder"
-                else [f"Nenne Menschen so, wie {erzaehler} sie in der Erzählung nennt."]
-            ),
-            "Jede Frage ist EIN kurzer Satz mit EINEM Fragezeichen, höchstens 15 Wörter. Beginne die Fragen "
-            "unterschiedlich. Nicht mit „Wie war es für dich“.",
-            "Kein Wort, das du nicht sicher verstehst: Ist ein Name oder Wort offenbar falsch abgeschrieben, "
-            "frag nicht danach.",
-            "Unterstelle nichts, was nicht erzählt wurde: keine erfundenen Details, Gefühle oder Umstände.",
-            "Keine Gedankenstriche, keine Hervorhebungen mit Sternchen.",
-            "Nicht fragen, was schon erzählt ist. Keine Coaching- oder Sinnfragen (Was hast du gelernt? "
-            "Was bedeutet dir das heute?). Nichts zu Tod, Trauer, Krankheit oder Verlust.",
-        ]
-        teile.append("Regeln:\n- " + "\n- ".join(regeln))
-        # Bewusst ohne Beispielgeschichte: die Modelle übernehmen deren Namen sonst als Teil der Erzählung
-        # und ohne Mustersätze: die werden sonst wörtlich übernommen
-        teile.append(
-            "Jede der 3 Fragen nimmt einen anderen Faden aus genau dieser Erzählung auf und nennt ihn beim Namen "
-            "(Person, Ort, Ereignis). Keine Frage, die zu jeder Geschichte passen würde."
-        )
-        return "\n\n".join(teile)
-
-    def ist_belastend(self, a: dict) -> bool:
-        """Eigener Schritt mit nur einer Ja/Nein-Frage: kleine Modelle übersehen das sonst."""
-        prompt = (
-            f"Erzählung:\n{a.get('text') or ''}\n\n"
-            "Geht es in dieser Erzählung hauptsächlich um den Tod eines Menschen oder Tieres, um Trauer, "
-            "eine schwere Krankheit, eine Fehlgeburt, Gewalt oder ein anderes sehr belastendes Ereignis? "
-            "Antworte mit belastend: true oder false."
-        )
-        schema = {"type": "object", "properties": {"belastend": {"type": "boolean"}}, "required": ["belastend"]}
-        return bool(self._frage_modell(SYSTEM_TAGS, prompt, schema, 0.0).get("belastend"))
-
-    def nachfragen(self, a: dict) -> tuple[bool, list[str]]:
-        if a.get("sensibel_pruefen", True) and self.ist_belastend(a):
-            return True, []
-        schema = {
-            "type": "object",
-            "properties": {"fragen": {"type": "array", "items": {"type": "string"}}},
-            "required": ["fragen"],
-        }
-        antwort = self._frage_modell(
-            system_nachfragen(a.get("rolle", ""), a.get("publikum", "Kinder")), self.nachfragen_prompt(a), schema, 0.5
-        )
-        fragen = [glaetten(str(f)) for f in antwort.get("fragen") or []]
-        return False, [f for f in fragen if f.endswith("?") and len(f) > 8 and not BELASTEND.search(f)][:3]
-
     def einordnen(self, a: dict) -> tuple[str | None, list[str]]:
         schema = {
             "type": "object",
@@ -603,7 +491,7 @@ def ton_herausziehen(quelle: Path, ziel: Path) -> None:
 
 def ein_auftrag(client: httpx.Client, transcriber: Transcriber, tagger: Tagger | None = None) -> bool:
     """Bearbeitet höchstens einen Auftrag. Gibt zurück, ob es einen gab."""
-    r = client.post("/api/worker/auftrag", params={"arten": "abschrift,tags,personen,nachfragen" if tagger else "abschrift"})
+    r = client.post("/api/worker/auftrag", params={"arten": "abschrift,tags,personen" if tagger else "abschrift"})
     if r.status_code == 204:
         return False
     r.raise_for_status()
@@ -611,7 +499,7 @@ def ein_auftrag(client: httpx.Client, transcriber: Transcriber, tagger: Tagger |
     aid = auftrag["id"]
     log.info("Auftrag %s: %s", aid, auftrag.get("datei") or auftrag.get("art"))
     try:
-        if auftrag.get("art") in ("tags", "personen", "nachfragen"):
+        if auftrag.get("art") in ("tags", "personen"):
             if tagger is None:
                 raise RuntimeError("Auftrag für das Sprachmodell, aber keins eingerichtet")
             # Whisper und Sprachmodell passen nicht zusammen auf 6 GB Grafikspeicher
@@ -620,19 +508,18 @@ def ein_auftrag(client: httpx.Client, transcriber: Transcriber, tagger: Tagger |
             if not (auftrag.get("text") or "").strip():
                 # Nichts erkannt: das Modell würde sich sonst etwas ausdenken
                 ergebnis = {}
-            elif getattr(tagger, "extern", False) and auftrag.get("nachfragen_modus") == "aus":
-                # Für diese Geschichte keine KI-Nachfragen gewollt: dann auch nichts an fremde Dienste
+            elif getattr(tagger, "extern", False) and (
+                # Ältere Server (bis 0.2.0) melden dasselbe als nachfragen_modus "aus"
+                auftrag.get("nur_zuhause") or auftrag.get("nachfragen_modus") == "aus"
+            ):
                 log.info("Auftrag %s: Geschichte bleibt privat, nicht an %s geschickt", aid, tagger.url)
                 ergebnis = {}
             elif auftrag["art"] == "personen":
                 personen, orte = tagger.erfassen(auftrag)
                 ergebnis = {"personen": personen, "orte": orte}
-            elif auftrag["art"] == "tags":
+            else:
                 kategorie, tags = tagger.einordnen(auftrag)
                 ergebnis = {"kategorie": kategorie, "tags": tags}
-            else:
-                sensibel, fragen = tagger.nachfragen(auftrag)
-                ergebnis = {"sensibel": sensibel, "fragen": fragen}
             log.info("Auftrag %s: %s in %.0f s", aid, ergebnis, time.monotonic() - start)
             client.post(f"/api/worker/auftrag/{aid}/ergebnis", json=ergebnis).raise_for_status()
             return True

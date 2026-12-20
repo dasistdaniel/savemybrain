@@ -13,7 +13,7 @@
   import Rekorder from '../components/Rekorder.svelte'
   import Spieler from '../components/Spieler.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, datumText, eintragLink, wannText, type Geschichte, type Nachfrage, type NachfragenModus } from '../lib/api'
+  import { api, datumText, eintragLink, wannText, type Geschichte } from '../lib/api'
   import { sichern } from '../lib/upload'
   import { zustand } from '../lib/zustand.svelte'
 
@@ -29,8 +29,7 @@
   let neuKategorie = $state<string | null>(null)
   let neuTags = $state<string[]>([])
   let ergaenzen = $state(false)
-  let antwortAuf = $state<Nachfrage | null>(null)
-  let neuModus = $state<NachfragenModus>('auto')
+  let neuNurZuhause = $state(false)
   let neuPersonen = $state<string[]>([])
   let neuOrte = $state<string[]>([])
   let bekanntePersonen = $state<string[]>([])
@@ -47,33 +46,16 @@
       fehler = 'Geschichte nicht gefunden.'
     }
     clearTimeout(abfrage)
-    // Solange der PC noch arbeitet, nachsehen. Nach der Abschrift kommen Tags und Nachfragen schnell.
+    // Solange der PC noch arbeitet, nachsehen. Nach der Abschrift kommen Tags, Personen und Orte schnell.
     if (g?.aufnahmen.some((a) => a.abschrift === 'offen')) abfrage = window.setTimeout(laden, 30000)
     else if (g?.in_arbeit) abfrage = window.setTimeout(laden, 10000)
   }
 
   $effect(() => {
     id
-    laden().then(() => {
-      // Von der Startseite: #/geschichte/<id>?nachfrage=<nid> öffnet gleich den Rekorder
-      const nid = new URLSearchParams(zustand.route.split('?')[1] ?? '').get('nachfrage')
-      const n = g?.nachfragen.find((x) => x.id === nid)
-      if (n) beantworten(n)
-    })
+    laden()
   })
 
-  function beantworten(n: Nachfrage | null) {
-    antwortAuf = n
-    ergaenzen = true
-  }
-
-  async function verwerfen(n: Nachfrage) {
-    try {
-      g = await api.nachfrageVerwerfen(id, n.id)
-    } catch (e) {
-      fehler = (e as Error).message
-    }
-  }
   onDestroy(() => clearTimeout(abfrage))
 
   function startBearbeiten() {
@@ -82,7 +64,7 @@
     neuPassiert = g.passiert
     neuKategorie = g.kategorie
     neuTags = [...g.tags]
-    neuModus = g.nachfragen_modus
+    neuNurZuhause = g.nur_zuhause
     neuPersonen = [...g.personen]
     neuOrte = [...g.orte]
     bearbeiten = true
@@ -102,7 +84,7 @@
         tags: $state.snapshot(neuTags),
         personen: $state.snapshot(neuPersonen),
         orte: $state.snapshot(neuOrte),
-        nachfragen_modus: neuModus
+        nur_zuhause: neuNurZuhause
       })
       bearbeiten = false
     } catch (e) {
@@ -122,13 +104,11 @@
           dauer,
           erstellt: Date.now(),
           geschichteId: id,
-          nachfrageId: antwortAuf?.id ?? null,
-          titel: antwortAuf ? `Antwort zu „${g?.titel}“` : `Ergänzung zu „${g?.titel}“`
+          titel: `Ergänzung zu „${g?.titel}“`
         },
         (a) => (fortschritt = a)
       )
       ergaenzen = false
-      antwortAuf = null
       laden()
     } catch {
       fehler = 'Hochladen hat nicht geklappt. Die Aufnahme ist auf diesem Gerät gesichert, siehe Startseite.'
@@ -176,13 +156,9 @@
       <Einordnung bind:kategorie={neuKategorie} bind:tags={neuTags} />
       <NamenFeld titel="Personen" bind:werte={neuPersonen} bekannt={bekanntePersonen} platzhalter="z. B. Erika, Mutter, Onkel Heinz" />
       <NamenFeld titel="Orte" bind:werte={neuOrte} bekannt={bekannteOrte} platzhalter="z. B. Hamburg, Zandvoort" />
-      <label>
-        Nachfragen vom PC
-        <select bind:value={neuModus}>
-          <option value="auto">Automatisch (nicht bei belastenden Themen)</option>
-          <option value="an">Immer</option>
-          <option value="aus">Nie</option>
-        </select>
+      <label class="haken">
+        <input type="checkbox" bind:checked={neuNurZuhause} />
+        <span>Nie an ein fremdes Sprachmodell schicken</span>
       </label>
       <div class="knoepfe">
         <button class="haupt" onclick={speichernMeta}>Speichern</button>
@@ -270,36 +246,15 @@
     </section>
   {:else if ergaenzen}
     <section class="karte">
-      {#if antwortAuf}
-        <p class="abschnitt">Nachfrage</p>
-        <h2>{antwortAuf.text}</h2>
-      {:else}
-        <h2>Etwas ergänzen</h2>
-      {/if}
+      <h2>Etwas ergänzen</h2>
       <Rekorder onfertig={ergaenzt} />
       <p class="mitte">
-        <button class="link" onclick={() => { ergaenzen = false; antwortAuf = null }}>Abbrechen</button>
+        <button class="link" onclick={() => (ergaenzen = false)}>Abbrechen</button>
       </p>
     </section>
   {:else}
-    {#if g.nachfragen.length}
-      <section class="nachfragen">
-        <h2>Nachfragen</h2>
-        {#each g.nachfragen as n (n.id)}
-          <div class="karte nachfrage">
-            <p>{n.text}</p>
-            <div class="knoepfe">
-              <button class="haupt" onclick={() => beantworten(n)}>Beantworten</button>
-              <button class="leise" onclick={() => verwerfen(n)}>Nicht fragen</button>
-            </div>
-          </div>
-        {/each}
-      </section>
-    {:else if g.ki_sensibel && g.nachfragen_modus === 'auto'}
-      <p class="leise klein mitte">Zu dieser Geschichte stellt der PC keine Nachfragen. Ändern kannst du das unter „bearbeiten“.</p>
-    {/if}
     <div class="knoepfe dazu">
-      <button onclick={() => beantworten(null)}><Mic size={18} /> Etwas ergänzen</button>
+      <button onclick={() => (ergaenzen = true)}><Mic size={18} /> Etwas ergänzen</button>
       <button onclick={() => fotos?.hinzufuegen()}><ImagePlus size={18} /> Fotos hinzufügen</button>
     </div>
   {/if}
@@ -347,12 +302,6 @@
     flex-direction: column;
     gap: 0.45rem;
     margin: 1.2rem 0 2rem;
-  }
-  .nachfrage p {
-    font-family: var(--erzaehlschrift);
-    font-size: 1.15rem;
-    line-height: 1.4;
-    margin: 0 0 0.9rem;
   }
   .dazu {
     margin: 1.5rem 0 2rem;

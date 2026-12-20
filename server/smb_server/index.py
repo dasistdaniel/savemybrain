@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from smb_shared import Archive, StoryFile
-from smb_shared.archive import GESCHICHTE, fotos_von, offene_nachfragen, tags_aufraeumen
+from smb_shared.archive import GESCHICHTE, fotos_von, tags_aufraeumen
 from smb_shared.verzeichnis import namen_liste
 
 from .db import DB
@@ -21,12 +21,12 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
     with db.conn() as c:
         c.execute("BEGIN")
         c.execute(
-            """INSERT INTO geschichten (id, user, pfad, titel, passiert, frage, kategorie, tags, nachfragen_offen,
+            """INSERT INTO geschichten (id, user, pfad, titel, passiert, frage, kategorie, tags,
                  titelbild, personen, orte, freigabe, erstellt, n_aufnahmen, mtime)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(id) DO UPDATE SET user=excluded.user, pfad=excluded.pfad, titel=excluded.titel,
                  passiert=excluded.passiert, frage=excluded.frage, kategorie=excluded.kategorie, tags=excluded.tags,
-                 nachfragen_offen=excluded.nachfragen_offen, titelbild=excluded.titelbild, personen=excluded.personen, orte=excluded.orte, freigabe=excluded.freigabe, erstellt=excluded.erstellt, n_aufnahmen=excluded.n_aufnahmen,
+                 titelbild=excluded.titelbild, personen=excluded.personen, orte=excluded.orte, freigabe=excluded.freigabe, erstellt=excluded.erstellt, n_aufnahmen=excluded.n_aufnahmen,
                  mtime=excluded.mtime""",
             (
                 gid,
@@ -37,7 +37,6 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
                 m.get("frage"),
                 m.get("kategorie") or None,
                 json.dumps(tags_aufraeumen(m.get("tags")), ensure_ascii=False),
-                json.dumps(offene_nachfragen(sf), ensure_ascii=False),
                 next((f["datei"] for f in fotos_von(sf)), None),
                 json.dumps(namen_liste(m.get("personen")), ensure_ascii=False),
                 json.dumps(namen_liste(m.get("orte")), ensure_ascii=False),
@@ -74,14 +73,6 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
         if alle_fertig and not m.get("ki_personen"):
             c.execute(
                 """INSERT INTO auftraege (art, geschichte_id, datei) VALUES ('personen', ?, '')
-                   ON CONFLICT(art, geschichte_id, datei) DO UPDATE
-                   SET status='offen', versuche=0, nicht_vor=NULL, fehler=NULL WHERE auftraege.status='fertig'""",
-                (gid,),
-            )
-        # ... und stellt Nachfragen; nach jeder Antwort fehlt "ki_nachfragen" wieder
-        if alle_fertig and not m.get("ki_nachfragen") and m.get("nachfragen_modus") != "aus":
-            c.execute(
-                """INSERT INTO auftraege (art, geschichte_id, datei) VALUES ('nachfragen', ?, '')
                    ON CONFLICT(art, geschichte_id, datei) DO UPDATE
                    SET status='offen', versuche=0, nicht_vor=NULL, fehler=NULL WHERE auftraege.status='fertig'""",
                 (gid,),

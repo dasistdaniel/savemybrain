@@ -55,7 +55,7 @@ export async function sichern(w: Wartend, fortschritt: (anteil: number) => void)
   } else {
     const uploadId = await hochladen(w.blob, w.mime, (a) => fortschritt(a * anteil))
     g = w.geschichteId
-      ? await api.aufnahmeDazu(w.geschichteId, uploadId, w.nachfrageId ?? null)
+      ? await api.aufnahmeDazu(w.geschichteId, uploadId)
       : await api.anlegen({
           upload_id: uploadId,
           titel: w.titel ?? '',

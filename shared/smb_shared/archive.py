@@ -133,25 +133,14 @@ def fotos_von(sf: StoryFile) -> list[dict]:
 
 
 MAX_TAGS = 20
-MAX_OFFENE = 3
-# auto: KI fragt nach, außer bei belastenden Themen; an: immer; aus: nie
-NACHFRAGEN_MODI = ("auto", "an", "aus")
 
 
-def nachfragen_von(sf: StoryFile) -> list[dict]:
-    """Die Nachfragen aus dem Kopf der Datei (Liste wird bei Bedarf angelegt)."""
-    liste = sf.meta.get("nachfragen")
-    if not isinstance(liste, list):
-        return []
-    return [n for n in liste if isinstance(n, dict)]
+def nur_zuhause(sf: StoryFile) -> bool:
+    """Diese Geschichte geht an kein fremdes Sprachmodell.
 
-
-def offene_nachfragen(sf: StoryFile) -> list[dict]:
-    return [
-        {"id": str(n.get("id")), "text": str(n.get("text"))}
-        for n in nachfragen_von(sf)
-        if n.get("status") == "offen" and n.get("id") and n.get("text")
-    ]
+    Bis Version 0.2.0 stand das als "nachfragen_modus: aus" in der Datei, das gilt weiter.
+    """
+    return bool(sf.meta.get("nur_zuhause")) or sf.meta.get("nachfragen_modus") == "aus"
 
 
 def tags_aufraeumen(tags) -> list[str]:
@@ -276,7 +265,6 @@ class Archive:
         von: str,
         anzeigename: str,
         heute: dt.date | None = None,
-        nachfrage_id: str | None = None,
         zusatz: dict | None = None,
     ) -> str:
         """`zusatz` kommt mit in den Eintrag, z. B. bei Gästen Einladung und Zustimmung."""
@@ -302,21 +290,12 @@ class Archive:
                 "abschrift": "offen",
                 **(zusatz or {}),
             }
-            nachfrage = None
-            for n in nachfragen_von(sf):
-                if n.get("id") == nachfrage_id and n.get("status") == "offen":
-                    n["status"] = "beantwortet"
-                    n["aufnahme"] = datei
-                    nachfrage = str(n.get("text") or "")
-                    eintrag["nachfrage"] = nachfrage
-                    # Mit der Antwort gibt es Neues zu erfahren: später neue Nachfragen
-                    sf.meta.pop("ki_nachfragen", None)
             sf.aufnahmen.append(eintrag)
             # Neue Aufnahme, vielleicht neue Menschen und Orte
             sf.meta.pop("ki_personen", None)
             datum = heute.strftime("%d.%m.%Y")
             link = "Video ansehen" if typ == "video" else "Aufnahme anhören"
-            sf.add_block(datei, f"{anzeigename} erzählt am {datum}", link, nachfrage)
+            sf.add_block(datei, f"{anzeigename} erzählt am {datum}", link)
             sf.save(pfad)
         return datei
 
@@ -382,46 +361,6 @@ class Archive:
             sf.meta["ki_personen"] = (heute or dt.date.today()).isoformat()
             sf.save(pfad)
 
-    def set_nachfragen(
-        self, ordner: Path, fragen: list[str], sensibel: bool, heute: dt.date | None = None
-    ) -> list[dict]:
-        """Nachfragen der KI. Höchstens MAX_OFFENE offen, nichts doppelt."""
-        with self.lock:
-            pfad = ordner / GESCHICHTE
-            sf = StoryFile.load(pfad)
-            heute = heute or dt.date.today()
-            sf.meta["ki_nachfragen"] = heute.isoformat()
-            liste = nachfragen_von(sf)
-            if sensibel and sf.meta.get("nachfragen_modus") != "an":
-                sf.meta["ki_sensibel"] = True
-            else:
-                sf.meta.pop("ki_sensibel", None)
-                bekannt = {str(n.get("text", "")).strip().lower() for n in liste}
-                frei = MAX_OFFENE - sum(1 for n in liste if n.get("status") == "offen")
-                for f in fragen:
-                    f = " ".join(str(f).split())[:300]
-                    if frei <= 0:
-                        break
-                    if f and f.lower() not in bekannt:
-                        bekannt.add(f.lower())
-                        liste.append({"id": secrets.token_hex(3), "text": f, "status": "offen", "erstellt": heute.isoformat()})
-                        frei -= 1
-            if liste:
-                sf.meta["nachfragen"] = liste
-            sf.save(pfad)
-            return liste
-
-    def nachfrage_verwerfen(self, ordner: Path, nachfrage_id: str) -> None:
-        with self.lock:
-            pfad = ordner / GESCHICHTE
-            sf = StoryFile.load(pfad)
-            for n in nachfragen_von(sf):
-                if n.get("id") == nachfrage_id and n.get("status") == "offen":
-                    n["status"] = "verworfen"
-                    sf.save(pfad)
-                    return
-            raise KeyError(nachfrage_id)
-
     def mark_transcript_failed(self, ordner: Path, datei: str) -> None:
         with self.lock:
             pfad = ordner / GESCHICHTE
@@ -463,16 +402,12 @@ class Archive:
                 sf.meta["kategorie"] = (felder["kategorie"] or "").strip() or None
             if "tags" in felder and felder["tags"] is not None:
                 sf.meta["tags"] = tags_aufraeumen(felder["tags"])
-            if felder.get("nachfragen_modus") in NACHFRAGEN_MODI:
-                modus = felder["nachfragen_modus"]
-                if modus == "auto":
-                    sf.meta.pop("nachfragen_modus", None)
-                else:
-                    sf.meta["nachfragen_modus"] = modus
-                if modus == "an" and sf.meta.get("ki_sensibel"):
-                    # Als belastend erkannt, aber ausdrücklich gewünscht: neu fragen lassen
-                    sf.meta.pop("ki_sensibel", None)
-                    sf.meta.pop("ki_nachfragen", None)
+            if felder.get("nur_zuhause") is not None:
+                sf.meta.pop("nur_zuhause", None)
+                if sf.meta.get("nachfragen_modus") == "aus":
+                    sf.meta.pop("nachfragen_modus")
+                if felder["nur_zuhause"]:
+                    sf.meta["nur_zuhause"] = True
             sf.save(pfad)
             ziel = self._ordner_fuer(user, sf.meta.get("titel", ""), sf.meta.get("passiert"), alt=ordner)
             if ziel != ordner:

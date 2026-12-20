@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArchiveIcon from '@lucide/svelte/icons/archive'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import CircleUser from '@lucide/svelte/icons/circle-user'
@@ -7,6 +8,7 @@
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import type { Component } from 'svelte'
   import ListChecks from '@lucide/svelte/icons/list-checks'
+  import Archiv from './einstellungen/Archiv.svelte'
   import Katalog from './einstellungen/Katalog.svelte'
   import Namen from './einstellungen/Namen.svelte'
   import Profil from './einstellungen/Profil.svelte'
@@ -20,7 +22,7 @@
     {
       pfad: 'profil',
       titel: 'Profil und Passwort',
-      text: 'Dein Name, für wen du erzählst, Passwort ändern.',
+      text: 'Dein Name, Passwort ändern.',
       symbol: CircleUser,
       ansicht: Profil
     },
@@ -51,6 +53,13 @@
       text: 'Einladungslinks mit einer Frage an Freunde und Familie: anlegen, teilen, ungültig machen.',
       symbol: UserPlus,
       ansicht: Einladungen
+    },
+    {
+      pfad: 'archiv',
+      titel: 'Archiv',
+      text: 'Gelöschte Geschichten zurückholen oder endgültig löschen.',
+      symbol: ArchiveIcon,
+      ansicht: Archiv
     }
   ]
 

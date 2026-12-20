@@ -9,6 +9,7 @@ from smb_shared import Archive, StoryFile
 from smb_shared.archive import GESCHICHTE, fotos_von, tags_aufraeumen
 from smb_shared.verzeichnis import namen_liste
 
+from . import suche
 from .db import DB
 
 
@@ -22,11 +23,12 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
         c.execute("BEGIN")
         c.execute(
             """INSERT INTO geschichten (id, user, pfad, titel, passiert, frage, kategorie, tags,
-                 titelbild, personen, orte, freigabe, erstellt, n_aufnahmen, mtime)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                 titelbild, personen, orte, freigabe, erstellt, n_aufnahmen, suchfelder, mtime)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(id) DO UPDATE SET user=excluded.user, pfad=excluded.pfad, titel=excluded.titel,
                  passiert=excluded.passiert, frage=excluded.frage, kategorie=excluded.kategorie, tags=excluded.tags,
                  titelbild=excluded.titelbild, personen=excluded.personen, orte=excluded.orte, freigabe=excluded.freigabe, erstellt=excluded.erstellt, n_aufnahmen=excluded.n_aufnahmen,
+                 suchfelder=excluded.suchfelder,
                  mtime=excluded.mtime""",
             (
                 gid,
@@ -43,6 +45,7 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
                 m.get("freigabe") or "privat",
                 m.get("erstellt"),
                 len(aufnahmen),
+                json.dumps(suche.felder(sf), ensure_ascii=False),
                 (ordner / GESCHICHTE).stat().st_mtime,
             ),
         )
@@ -79,6 +82,16 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
             )
         c.execute("COMMIT")
     return gid
+
+
+def aus_index_entfernen(db: DB, gid: str) -> None:
+    """Geschichte archiviert. Auch ihre Aufträge: kommt sie zurück, legt index_story fehlende neu an."""
+    with db.conn() as c:
+        c.execute("BEGIN")
+        c.execute("DELETE FROM geschichten WHERE id=?", (gid,))
+        c.execute("DELETE FROM aufnahmen WHERE geschichte_id=?", (gid,))
+        c.execute("DELETE FROM auftraege WHERE geschichte_id=?", (gid,))
+        c.execute("COMMIT")
 
 
 def reindex_all(db: DB, archiv: Archive) -> int:

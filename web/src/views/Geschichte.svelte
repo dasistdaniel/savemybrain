@@ -4,6 +4,7 @@
   import MapPin from '@lucide/svelte/icons/map-pin'
   import Mic from '@lucide/svelte/icons/mic'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Trash2 from '@lucide/svelte/icons/trash-2'
   import User from '@lucide/svelte/icons/user'
   import { onDestroy } from 'svelte'
   import Einordnung from '../components/Einordnung.svelte'
@@ -15,7 +16,7 @@
   import Wann from '../components/Wann.svelte'
   import { api, datumText, eintragLink, wannText, type Geschichte } from '../lib/api'
   import { sichern } from '../lib/upload'
-  import { zustand } from '../lib/zustand.svelte'
+  import { gehe, zustand } from '../lib/zustand.svelte'
 
   type Props = { id: string }
   let { id }: Props = $props()
@@ -112,6 +113,21 @@
       laden()
     } catch {
       fehler = 'Hochladen hat nicht geklappt. Die Aufnahme ist auf diesem Gerät gesichert, siehe Startseite.'
+    } finally {
+      speichert = false
+    }
+  }
+
+  let loeschen = $state(false)
+
+  async function archivieren() {
+    speichert = true
+    try {
+      await api.archivieren(id)
+      clearTimeout(abfrage)
+      gehe('#/zeitleiste')
+    } catch (e) {
+      fehler = (e as Error).message
     } finally {
       speichert = false
     }
@@ -261,6 +277,24 @@
 
   {#if !ergaenzen && !speichert && !bearbeiten}
     <Einladen geschichte={{ id: g.id, titel: g.titel }} geaendert={laden} />
+  {/if}
+
+  {#if !ergaenzen && !speichert && !bearbeiten}
+    {#if loeschen}
+      <section class="karte">
+        <h2>Geschichte löschen?</h2>
+        <p>
+          Sie kommt erst ins Archiv und verschwindet aus Zeitleiste und Suche. Unter Einstellungen → Archiv kannst du sie
+          zurückholen oder nach einer Frist endgültig löschen.
+        </p>
+        <div class="knoepfe">
+          <button class="haupt" onclick={archivieren}>Ins Archiv verschieben</button>
+          <button class="leise" onclick={() => (loeschen = false)}>Abbrechen</button>
+        </div>
+      </section>
+    {:else}
+      <p class="mitte"><button class="leise" onclick={() => (loeschen = true)}><Trash2 size={18} /> Geschichte löschen</button></p>
+    {/if}
   {/if}
 
   {#if fehler}<p class="fehler">{fehler}</p>{/if}

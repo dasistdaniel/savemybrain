@@ -7,6 +7,7 @@ unter `daten/vorschau/` und lassen sich jederzeit neu erzeugen.
 from __future__ import annotations
 
 import logging
+import shutil
 from pathlib import Path
 
 log = logging.getLogger("smb_server")
@@ -51,3 +52,10 @@ def vorschau(quelle: Path, ziel: Path, groesse: int) -> Path:
     except Exception as e:
         log.warning("Keine Vorschau für %s: %s", quelle.name, e)
         return quelle
+
+
+def vorschau_entfernen(basis: Path, gid: str) -> None:
+    """Verkleinerte Fotos einer gelöschten Geschichte."""
+    ordner = basis / gid
+    if ordner.parent == basis and gid not in ("", ".", ".."):
+        shutil.rmtree(ordner, ignore_errors=True)

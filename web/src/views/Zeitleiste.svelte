@@ -2,7 +2,7 @@
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
-  import { api, MONATE, type GeschichteKurz } from '../lib/api'
+  import { api, MONATE, type GeschichteKurz, type Treffer } from '../lib/api'
   import { zustand } from '../lib/zustand.svelte'
 
   let filterOffen = $state(false)
@@ -16,6 +16,32 @@
   const filter = $derived.by(() => {
     const q = new URLSearchParams(zustand.route.split('?')[1] ?? '')
     return { kategorie: q.get('kategorie'), tag: q.get('tag') }
+  })
+
+  // null: es wird nicht gesucht
+  let treffer = $state<Record<string, Treffer> | null>(null)
+  let suchfehler = $state('')
+
+  $effect(() => {
+    const text = zustand.suche.trim()
+    suchfehler = ''
+    if (text.length < 2) {
+      treffer = null
+      return
+    }
+    let veraltet = false
+    const uhr = setTimeout(async () => {
+      try {
+        const t = await api.suchen(text)
+        if (!veraltet) treffer = t
+      } catch (e) {
+        if (!veraltet) suchfehler = 'Suchen hat nicht geklappt: ' + (e as Error).message
+      }
+    }, 250)
+    return () => {
+      veraltet = true
+      clearTimeout(uhr)
+    }
   })
 
   function link(art: 'kategorie' | 'tag', wert: string) {
@@ -32,7 +58,10 @@
 
   const gefiltert = $derived(
     (geschichten ?? []).filter(
-      (g) => (!filter.kategorie || g.kategorie === filter.kategorie) && (!filter.tag || g.tags.includes(filter.tag))
+      (g) =>
+        (!filter.kategorie || g.kategorie === filter.kategorie) &&
+        (!filter.tag || g.tags.includes(filter.tag)) &&
+        (!treffer || g.id in treffer)
     )
   )
 
@@ -60,8 +89,10 @@
     <p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>
   </section>
 {:else}
+  <input class="suche" type="search" bind:value={zustand.suche} placeholder="In allen Geschichten suchen" aria-label="In allen Geschichten suchen" maxlength="200" />
+  {#if suchfehler}<p class="fehler">{suchfehler}</p>{/if}
   <div class="leiste">
-    <p class="leise">
+    <p class="leise" aria-live="polite">
       {gefiltert.length} {gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}
     </p>
     {#if kategorien.length || haeufigeTags.length}
@@ -97,6 +128,11 @@
       </a>
     </p>
   {/if}
+  {#if treffer && !gefiltert.length}
+    <p class="leise nichts">
+      Nichts gefunden{filter.kategorie || filter.tag ? ' mit diesem Filter' : ''}. Manchmal schreibt der PC einen Namen anders, als du ihn kennst.
+    </p>
+  {/if}
   {#each gruppen as [jahr, liste] (jahr)}
     <section class="jahr">
       <h2>{jahr}</h2>
@@ -107,6 +143,10 @@
             <span class="leise klein">
               {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : ''].filter(Boolean).join(' · ')}
             </span>
+            {#if treffer?.[g.id] && treffer[g.id].feld !== 'Titel'}
+              {@const t = treffer[g.id]}
+              <span class="fund">{t.feld ? `${t.feld}: ` : ''}{t.vor}<mark>{t.treffer}</mark>{t.nach}</span>
+            {/if}
           </span>
           {#if g.titelbild}<img src={g.titelbild} alt="" loading="lazy" />{/if}
         </a>
@@ -120,6 +160,25 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  .suche {
+    width: 100%;
+    margin-bottom: 0.8rem;
+  }
+  .nichts {
+    margin: 1.5rem 0;
+  }
+  .fund {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  mark {
+    background: var(--sonne);
+    color: var(--auf-sonne);
+    border-radius: 0.2rem;
   }
   .leiste p {
     margin: 0;

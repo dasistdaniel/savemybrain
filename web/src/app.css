@@ -212,6 +212,12 @@ button.leise {
   color: var(--text-2);
 }
 
+button.gefahr {
+  background: transparent;
+  border-color: var(--rot);
+  color: var(--rot);
+}
+
 button.link {
   display: inline;
   min-height: 0;

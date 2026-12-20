@@ -62,7 +62,8 @@ Du brauchst kein besonderes Programm, um es zu lesen.
   vorkommen, mit Notizen. Unter `auch:` stehen andere Namen derselben Person, etwa „Mama“.
   Welche Geschichte wen erwähnt, steht oben in jeder `geschichte.md` unter `personen:` und `orte:`.
 - `fragen.md`: die Fragen, die zum Erzählen gestellt werden (nur, wenn sie angepasst wurden).
-- `papierkorb/`: Entferntes wird nicht gelöscht, sondern landet hier.
+- `archiviert/`: Geschichten, die jemand löschen wollte, die aber noch da sind. Aufgebaut wie oben.
+- `papierkorb/`: Entferntes wie Fotos und alte Fragenlisten landet hier, statt gelöscht zu werden.
 
 Am schönsten ist es, die Aufnahmen anzuhören. Die Abschriften hat ein Computer
 erstellt und sie können Fehler enthalten.
@@ -109,6 +110,7 @@ def namen_aufraeumen(zeilen: list[str]) -> list[str]:
 
 # Prüfsummen früherer Fassungen von LIES_MICH
 FRUEHERE_LIES_MICH = {
+    "d6ceee12f69673063197ead7b10037bbb82133560cd011f26454fd48dc0272c7",
     "57cdb3058b2255add374ea5da711a6048f2bbc131a75ea70a8b909ddf4ac535c",
     "91cb2b2b1cafe31a07792f3888595e11bbc00cca3ab99a8cdebff7889a2810b0",
     "805af8879abedfe16ce39875faf02968a87f1aeae4c8209f29d9e7fe414aa801",
@@ -123,6 +125,9 @@ FOTO_ENDUNGEN = {
     "image/heif": ".heif",
 }
 PAPIERKORB = "papierkorb"
+ARCHIVIERT = "archiviert"
+# So lange bleibt eine archivierte Geschichte vor dem endgültigen Löschen geschützt
+FRIST_TAGE = 30
 
 
 def fotos_von(sf: StoryFile) -> list[dict]:
@@ -141,6 +146,14 @@ def nur_zuhause(sf: StoryFile) -> bool:
     Bis Version 0.2.0 stand das als "nachfragen_modus: aus" in der Datei, das gilt weiter.
     """
     return bool(sf.meta.get("nur_zuhause")) or sf.meta.get("nachfragen_modus") == "aus"
+
+
+def frei_ab(sf: StoryFile) -> dt.date | None:
+    """Ab wann eine archivierte Geschichte ohne Passwort gelöscht werden darf. None: Datum fehlt, also nie."""
+    try:
+        return dt.date.fromisoformat(str(sf.meta.get("archiviert"))[:10]) + dt.timedelta(days=FRIST_TAGE)
+    except ValueError:
+        return None
 
 
 def tags_aufraeumen(tags) -> list[str]:
@@ -491,6 +504,66 @@ class Archive:
             sf.set_fotos_block(rest)
             sf.save(pfad)
             return ziel
+
+    # --- Archivieren und Löschen -----------------------------------------------
+    # Gelöscht wird in zwei Schritten: erst zieht der Ordner nach <nutzer>/archiviert/ um,
+    # endgültig weg ist er nur nach endgueltig_loeschen().
+
+    def archivieren(self, ordner: Path, user: str, heute: dt.date | None = None) -> Path:
+        with self.lock:
+            sf = self.ensure_id(ordner, StoryFile.load(ordner / GESCHICHTE))
+            basis = self.root / user / ARCHIVIERT
+            basis.mkdir(parents=True, exist_ok=True)
+            name = f"{ordner.name}_{slugify(str(sf.meta['id']))}"
+            ziel = basis / name
+            n = 2
+            while ziel.exists():
+                ziel = basis / f"{name}-{n}"
+                n += 1
+            ordner.rename(ziel)
+            self._leere_jahre_entfernen(ordner.parent)
+            sf.meta["archiviert"] = (heute or dt.date.today()).isoformat()
+            sf.save(ziel / GESCHICHTE)
+            return ziel
+
+    def archivierte(self, user: str) -> list[tuple[Path, StoryFile]]:
+        """Die zuletzt archivierten zuerst."""
+        liste = []
+        for md in sorted((self.root / user / ARCHIVIERT).glob(f"*/{GESCHICHTE}")):
+            try:
+                sf = StoryFile.load(md)
+            except Exception:
+                continue
+            if sf.meta.get("id"):
+                liste.append((md.parent, sf))
+        return sorted(liste, key=lambda x: str(x[1].meta.get("archiviert") or ""), reverse=True)
+
+    def finde_archivierte(self, user: str, gid: str) -> tuple[Path, StoryFile]:
+        for ordner, sf in self.archivierte(user):
+            if str(sf.meta["id"]) == gid:
+                return ordner, sf
+        raise KeyError(gid)
+
+    def wiederherstellen(self, user: str, gid: str) -> Path:
+        with self.lock:
+            ordner, sf = self.finde_archivierte(user, gid)
+            ziel = self._ordner_fuer(user, sf.meta.get("titel") or "", sf.meta.get("passiert"))
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            ordner.rename(ziel)
+            sf.meta.pop("archiviert", None)
+            sf.save(ziel / GESCHICHTE)
+            return ziel
+
+    def endgueltig_loeschen(self, user: str, gid: str) -> None:
+        """Löscht eine archivierte Geschichte samt ihren Fotos im Papierkorb. Nicht umkehrbar."""
+        with self.lock:
+            ordner, _ = self.finde_archivierte(user, gid)
+            shutil.rmtree(ordner)
+            korb = self.root / user / PAPIERKORB
+            if korb.is_dir():
+                for p in korb.iterdir():
+                    if p.is_file() and p.name.startswith(f"{gid}_"):
+                        p.unlink()
 
     def _leere_jahre_entfernen(self, jahr_dir: Path) -> None:
         try:

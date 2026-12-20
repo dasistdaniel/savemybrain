@@ -100,6 +100,21 @@ export type GeschichteKurz = {
   n_aufnahmen: number
 }
 
+/** Ausschnitt um die Fundstelle; feld ist leer, wenn sie im Erzählten liegt */
+export type Treffer = { feld: string; vor: string; treffer: string; nach: string }
+
+export type Archivierte = {
+  id: string
+  titel: string
+  passiert: string | null
+  archiviert: string | null
+  /** ab dann ohne Passwort löschbar */
+  frei_ab: string | null
+  frei: boolean
+  n_aufnahmen: number
+  n_fotos: number
+}
+
 export class ApiFehler extends Error {
   constructor(public status: number, message: string) {
     super(message)
@@ -214,6 +229,12 @@ export const api = {
     anfrage<Geschichte>('PATCH', `/api/geschichten/${id}/fotos/${encodeURIComponent(datei)}`, { beschreibung }),
   fotoEntfernen: (id: string, datei: string) =>
     anfrage<Geschichte>('DELETE', `/api/geschichten/${id}/fotos/${encodeURIComponent(datei)}`),
+  suchen: (text: string) => anfrage<Record<string, Treffer>>('POST', '/api/suche', { text }),
+  archivieren: (id: string) => anfrage('POST', `/api/geschichten/${id}/archivieren`),
+  archivierte: () => anfrage<{ frist_tage: number; geschichten: Archivierte[] }>('GET', '/api/archiviert'),
+  wiederherstellen: (id: string) => anfrage('POST', `/api/archiviert/${id}/wiederherstellen`),
+  endgueltigLoeschen: (id: string, bestaetigung = '', passwort = '') =>
+    anfrage('POST', `/api/archiviert/${id}/loeschen`, { bestaetigung, passwort }),
   kategorien: () => anfrage<{ kategorien: string[]; tags: string[] }>('GET', '/api/kategorien'),
   namen: () => anfrage<{ namen: string[] }>('GET', '/api/namen'),
   namenSpeichern: (namen: string[]) => anfrage<{ namen: string[] }>('PUT', '/api/namen', { namen }),

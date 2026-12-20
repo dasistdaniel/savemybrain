@@ -26,8 +26,10 @@ from smb_shared.verzeichnis import ARTEN as VERZEICHNIS_ARTEN, namen_liste
 # Verwandtschaftswörter kennt Whisper, die gehören nicht in den Namenshinweis
 VERWANDTE = {"mutter", "vater", "oma", "opa", "großmutter", "großvater", "bruder", "schwester", "onkel", "tante"}
 from smb_shared.archive import (
+    FRIST_TAGE,
     GESCHICHTE,
     PAPIERKORB,
+    frei_ab,
     fotos_von,
     namen_aufraeumen,
     nur_zuhause,
@@ -35,13 +37,13 @@ from smb_shared.archive import (
     whisper_hinweis,
 )
 
-from . import auth, fotos, tus
+from . import auth, fotos, suche, tus
 from . import konto as kontodatei
 from .config import Settings
 from .db import DB
 from . import fragen as fragenkatalog
 from .fragen import Abschnitt, Frage, frage_des_tages, kategorien, lade_fragen
-from .index import index_story, reindex_all
+from .index import aus_index_entfernen, index_story, reindex_all
 
 log = logging.getLogger("smb_server")
 
@@ -125,6 +127,16 @@ class NeuesFoto(BaseModel):
 
 class FotoAenderung(BaseModel):
     beschreibung: str = Field(default="", max_length=1000)
+
+
+class Suchanfrage(BaseModel):
+    text: str = Field(max_length=200)
+
+
+class Loeschen(BaseModel):
+    # Beides nur vor Ablauf der Frist nötig
+    bestaetigung: str = Field(default="", max_length=50)
+    passwort: str = Field(default="", max_length=200)
 
 
 class Abschrift(BaseModel):
@@ -887,6 +899,84 @@ def create_app(s: Settings) -> FastAPI:
             index_story(db, archiv, user, ordner)
         return detail(gid, user)
 
+    # --- Suche ------------------------------------------------------------------
+
+    # POST, damit die gesuchten Wörter nicht in den Zugriffsprotokollen landen
+    @app.post("/api/suche")
+    def suchen(daten: Suchanfrage, user: str = Depends(aktueller_user)):
+        """Passende Geschichten: id → Ausschnitt um die Fundstelle."""
+        gesucht = suche.woerter(daten.text)
+        raus = {}
+        for r in db.all("SELECT id, suchfelder FROM geschichten WHERE user=?", user):
+            if t := suche.treffer(json.loads(r["suchfelder"]), gesucht):
+                raus[r["id"]] = t
+        return raus
+
+    # --- Archivieren und Löschen --------------------------------------------------
+
+    @app.post("/api/geschichten/{gid}/archivieren")
+    def archivieren(gid: str, user: str = Depends(aktueller_user)):
+        with archiv.lock:
+            ordner, _ = finde(gid, user)
+            archiv.archivieren(ordner, user)
+            aus_index_entfernen(db, gid)
+        return {"ok": True}
+
+    def archivierte(gid: str, user: str) -> StoryFile:
+        try:
+            return archiv.finde_archivierte(user, gid)[1]
+        except KeyError:
+            raise HTTPException(404, "Diese Geschichte liegt nicht im Archiv.")
+
+    def frist_vorbei(sf: StoryFile) -> bool:
+        ab = frei_ab(sf)
+        return ab is not None and ab <= dt.date.today()
+
+    @app.get("/api/archiviert")
+    def archiv_liste(user: str = Depends(aktueller_user)):
+        return {
+            "frist_tage": FRIST_TAGE,
+            "geschichten": [
+                {
+                    "id": str(sf.meta["id"]),
+                    "titel": str(sf.meta.get("titel") or "Ohne Titel"),
+                    "passiert": sf.meta.get("passiert"),
+                    "archiviert": sf.meta.get("archiviert"),
+                    "frei_ab": ab.isoformat() if (ab := frei_ab(sf)) else None,
+                    "frei": frist_vorbei(sf),
+                    "n_aufnahmen": len(sf.aufnahmen),
+                    "n_fotos": len(fotos_von(sf)),
+                }
+                for _, sf in archiv.archivierte(user)
+            ],
+        }
+
+    @app.post("/api/archiviert/{gid}/wiederherstellen")
+    def wiederherstellen(gid: str, user: str = Depends(aktueller_user)):
+        with archiv.lock:
+            archivierte(gid, user)
+            if db.one("SELECT id FROM geschichten WHERE id=?", gid):
+                raise HTTPException(409, "Diese Geschichte gibt es schon in der Zeitleiste.")
+            index_story(db, archiv, user, archiv.wiederherstellen(user, gid))
+        return {"ok": True}
+
+    @app.post("/api/archiviert/{gid}/loeschen")
+    def endgueltig_loeschen(gid: str, daten: Loeschen, request: Request, user: str = Depends(aktueller_user)):
+        with archiv.lock:
+            if not frist_vorbei(archivierte(gid, user)):
+                if daten.bestaetigung.strip().lower() != "löschen":
+                    raise HTTPException(422, "Zur Bestätigung bitte das Wort löschen eintippen.")
+                if gedrosselt(request):
+                    raise HTTPException(429, "Zu viele Versuche. Bitte später noch einmal.")
+                if not auth.pruefe_passwort(daten.passwort, konto.passwort_hash):
+                    fehlversuch(request)
+                    raise HTTPException(403, "Das Passwort stimmt nicht.")
+            archiv.endgueltig_loeschen(user, gid)
+            if not db.one("SELECT id FROM geschichten WHERE id=?", gid):
+                fotos.vorschau_entfernen(s.daten / "vorschau", gid)
+        log.info("Archivierte Geschichte %s endgültig gelöscht", gid)
+        return {"ok": True}
+
     # --- Fotos ----------------------------------------------------------------
 
     @app.post("/api/geschichten/{gid}/fotos", status_code=201)
@@ -913,6 +1003,7 @@ def create_app(s: Settings) -> FastAPI:
                 archiv.update_photo(ordner, datei, daten.beschreibung)
             except KeyError:
                 raise HTTPException(404, "Foto nicht gefunden")
+            index_story(db, archiv, user, ordner)
         return detail(gid, user)
 
     @app.delete("/api/geschichten/{gid}/fotos/{datei}")

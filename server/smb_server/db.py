@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS geschichten (
     freigabe TEXT,
     erstellt TEXT,
     n_aufnahmen INTEGER NOT NULL DEFAULT 0,
+    suchfelder TEXT NOT NULL DEFAULT '[]',
     mtime REAL
 );
 CREATE TABLE IF NOT EXISTS aufnahmen (
@@ -85,6 +86,7 @@ NACHGERUESTET = {
         ("titelbild", "TEXT"),
         ("personen", "TEXT NOT NULL DEFAULT '[]'"),
         ("orte", "TEXT NOT NULL DEFAULT '[]'"),
+        ("suchfelder", "TEXT NOT NULL DEFAULT '[]'"),
     ],
     # Upload über einen Einladungslink statt einer Sitzung
     "uploads": [("einladung_id", "INTEGER")],

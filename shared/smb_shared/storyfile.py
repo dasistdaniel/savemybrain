@@ -43,6 +43,7 @@ FELDER = [
     "tags",
     "freigabe",
     "erstellt",
+    "archiviert",
     "ki_tags",
     "nur_zuhause",
     # bis Version 0.2.0: Nachfragen der KI, stehen noch in älteren Dateien

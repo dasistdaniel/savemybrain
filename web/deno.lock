@@ -1,6 +1,8 @@
 {
   "version": "5",
   "specifiers": {
+    "npm:@fontsource-variable/literata@^5.3.1": "5.3.1",
+    "npm:@lucide/svelte@^1.94.0": "1.94.0_svelte@5.61.1",
     "npm:@sveltejs/vite-plugin-svelte@^6.1.0": "6.2.4_svelte@5.61.1_vite@7.3.8",
     "npm:@tsconfig/svelte@^5.0.4": "5.0.9",
     "npm:svelte-check@^4.3.0": "4.8.1_svelte@5.61.1_typescript@5.9.3",
@@ -140,6 +142,9 @@
       "os": ["win32"],
       "cpu": ["x64"]
     },
+    "@fontsource-variable/literata@5.3.1": {
+      "integrity": "sha512-7RoXGs8zRVm1XR8YIkRrc07hTm+63elDGzMLqBpxI4k99USlITpRBhAYUK7gpl/rNY1ZrMGAdHbi9yg7omPthA=="
+    },
     "@jridgewell/gen-mapping@0.3.13": {
       "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",
       "dependencies": [
@@ -165,6 +170,12 @@
       "dependencies": [
         "@jridgewell/resolve-uri",
         "@jridgewell/sourcemap-codec"
+      ]
+    },
+    "@lucide/svelte@1.94.0_svelte@5.61.1": {
+      "integrity": "sha512-mS8AiC38M0lZ25gve4k4Fyw9K5ATWZlcbTOSRoaXsxqXTcVH0Xkxek7Pdk84Kac3sl7FXQn1wK/ItvCFD4ufyg==",
+      "dependencies": [
+        "svelte"
       ]
     },
     "@rollup/rollup-android-arm-eabi@4.71.1": {
@@ -676,6 +687,8 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
+        "npm:@fontsource-variable/literata@^5.3.1",
+        "npm:@lucide/svelte@^1.94.0",
         "npm:@sveltejs/vite-plugin-svelte@^6.1.0",
         "npm:@tsconfig/svelte@^5.0.4",
         "npm:svelte-check@^4.3.0",

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Freunde per Link fragen: neue Einladung anlegen, Link teilen, Übersicht. */
+  import UserPlus from '@lucide/svelte/icons/user-plus'
   import { api, datumText, einladungsLink, type Einladung } from '../lib/api'
 
   type Props = {
@@ -93,7 +94,7 @@
         : 'Schick jemandem einen Link mit einer Frage. Die Antwort wird eine neue Geschichte in deinem Archiv.'}
       Ein Konto braucht er nicht.
     </p>
-    <button onclick={oeffnen}>＋ Jemanden fragen</button>
+    <button onclick={oeffnen}><UserPlus size={18} /> Jemanden fragen</button>
   {:else}
     <label>Wen? <input bind:value={name} maxlength="60" placeholder="z. B. Thomas" /></label>
     <label>
@@ -117,14 +118,14 @@
           {#if !e.aktiv}· Link ungültig{:else}· gilt bis {datum(e.gueltig_bis)}{/if}
         </span>
       </p>
-      <p class="frage">„{e.frage}"</p>
+      <p class="frage">„{e.frage}“</p>
       {#if !geschichte && e.geschichte_id}
         <p class="klein"><a href="#/geschichte/{e.geschichte_id}">{e.geschichte_titel ?? 'Zur Geschichte'}</a></p>
       {/if}
       {#if e.aktiv}
         <p class="klein">
           <button class="link" onclick={() => teilen(e)}>Teilen</button>
-          · <button class="link" onclick={() => kopieren(e)}>{kopiert === e.id ? 'Kopiert ✓' : 'Link kopieren'}</button>
+          · <button class="link" onclick={() => kopieren(e)}>{kopiert === e.id ? 'Kopiert' : 'Link kopieren'}</button>
           · <button class="link" onclick={() => widerrufen(e)}>Ungültig machen</button>
         </p>
       {/if}
@@ -147,15 +148,5 @@
   .frage {
     font-style: italic;
     color: var(--text-2);
-  }
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.6rem;
-    border-radius: 10px;
-    border: 1px solid var(--linie);
-    background: inherit;
-    color: inherit;
   }
 </style>

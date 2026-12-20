@@ -115,12 +115,18 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    gap: 0.4rem;
+    margin-bottom: 2rem;
   }
   label {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
+  }
+  label .klein {
+    font-weight: 400;
+  }
+  form > button {
+    align-self: flex-start;
   }
 </style>

@@ -12,3 +12,12 @@
 - Was hättest du deine Eltern gern noch gefragt?
 - Wie war der letzte schöne Moment mit deiner Mutter?
 - Wie war der letzte schöne Moment mit deinem Vater?
+- Wie sahen deine Eltern aus, als du klein warst?
+- Worüber konnten deine Eltern richtig lachen?
+- Worüber wurde bei euch zu Hause nicht gesprochen?
+- Was haben deine Eltern über ihre eigene Kindheit erzählt?
+- Wo kommt deine Familie ursprünglich her?
+- Wann hast du deine Mutter oder deinen Vater zum ersten Mal weinen sehen?
+- Was hat deine Eltern stolz auf dich gemacht?
+- Wie hat sich euer Verhältnis verändert, als du erwachsen wurdest?
+- Welchen Gegenstand hast du von deinen Eltern oder Großeltern, und welche Geschichte hat er?

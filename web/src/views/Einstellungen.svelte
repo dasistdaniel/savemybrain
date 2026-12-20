@@ -1,5 +1,13 @@
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import CircleUser from '@lucide/svelte/icons/circle-user'
+  import Cpu from '@lucide/svelte/icons/cpu'
+  import Type from '@lucide/svelte/icons/type'
+  import UserPlus from '@lucide/svelte/icons/user-plus'
   import type { Component } from 'svelte'
+  import ListChecks from '@lucide/svelte/icons/list-checks'
+  import Katalog from './einstellungen/Katalog.svelte'
   import Namen from './einstellungen/Namen.svelte'
   import Profil from './einstellungen/Profil.svelte'
   import Ki from './einstellungen/Ki.svelte'
@@ -7,30 +15,41 @@
 
   // Jede neue Einstellung bekommt hier einen Eintrag und eine eigene Datei
   // in views/einstellungen/. Adresse: #/einstellungen/<pfad>
-  type Punkt = { pfad: string; titel: string; text: string; ansicht: Component }
+  type Punkt = { pfad: string; titel: string; text: string; symbol: typeof CircleUser; ansicht: Component }
   const PUNKTE: Punkt[] = [
     {
       pfad: 'profil',
       titel: 'Profil und Passwort',
       text: 'Dein Name, für wen du erzählst, Passwort ändern.',
+      symbol: CircleUser,
       ansicht: Profil
+    },
+    {
+      pfad: 'fragen',
+      titel: 'Fragenkatalog',
+      text: 'Fragen ändern, hinzufügen und löschen, als Datei sichern oder einlesen.',
+      symbol: ListChecks,
+      ansicht: Katalog
     },
     {
       pfad: 'namen',
       titel: 'Namen',
       text: 'Namen und seltene Wörter, die beim Abschreiben richtig geschrieben werden sollen.',
+      symbol: Type,
       ansicht: Namen
     },
     {
       pfad: 'ki',
       titel: 'KI und Datenschutz',
       text: 'Womit deine Aufnahmen abgeschrieben werden und ob dabei etwas das Haus verlässt.',
+      symbol: Cpu,
       ansicht: Ki
     },
     {
       pfad: 'einladungen',
       titel: 'Freunde fragen',
       text: 'Einladungslinks mit einer Frage an Freunde und Familie: anlegen, teilen, ungültig machen.',
+      symbol: UserPlus,
       ansicht: Einladungen
     }
   ]
@@ -42,30 +61,41 @@
 </script>
 
 {#if punkt}
-  <p><a href="#/einstellungen">← Einstellungen</a></p>
+  <a class="zurueck" href="#/einstellungen"><ArrowLeft size={18} /> Einstellungen</a>
   <h1>{punkt.titel}</h1>
   <punkt.ansicht />
 {:else}
   <h1>Einstellungen</h1>
   {#each PUNKTE as p (p.pfad)}
-    <a class="karte eintrag" href="#/einstellungen/{p.pfad}">
-      <span class="titel">{p.titel}</span>
-      <span class="leise klein">{p.text}</span>
+    <a class="zeile" href="#/einstellungen/{p.pfad}">
+      <p.symbol size={22} strokeWidth={1.8} aria-hidden="true" />
+      <span class="name">
+        <span class="titel">{p.titel}</span>
+        <span class="leise klein">{p.text}</span>
+      </span>
+      <ChevronRight size={20} aria-hidden="true" />
     </a>
   {/each}
 {/if}
 
 <style>
-  .eintrag {
+  .zeile {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--linie);
+    text-decoration: none;
+    color: var(--akzent);
+  }
+  .name {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    text-decoration: none;
-    color: inherit;
-    margin-bottom: 0.5rem;
-    padding: 0.8rem 1rem;
+    gap: 0.1rem;
   }
   .titel {
     font-weight: 600;
+    color: var(--text);
   }
 </style>

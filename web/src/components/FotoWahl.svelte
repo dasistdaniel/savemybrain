@@ -1,5 +1,7 @@
 <script lang="ts">
   /** Fotos auswählen, bevor sie zusammen mit der Aufnahme hochgeladen werden. */
+  import ImagePlus from '@lucide/svelte/icons/image-plus'
+  import X from '@lucide/svelte/icons/x'
   import { onDestroy } from 'svelte'
 
   type Props = { fotos: File[] }
@@ -34,13 +36,13 @@
       {#each fotos as f (f)}
         <div class="bild">
           <img src={url(f)} alt={f.name} />
-          <button class="weg" aria-label="Foto entfernen" onclick={() => weg(f)}>✕</button>
+          <button class="weg" aria-label="Foto entfernen" onclick={() => weg(f)}><X size={14} /></button>
         </div>
       {/each}
     </div>
   {/if}
   <label class="knopf">
-    📷 {fotos.length ? 'Weitere Fotos' : 'Fotos dazu'}
+    <ImagePlus size={18} /> {fotos.length ? 'Weitere Fotos' : 'Fotos dazu'}
     <input bind:this={eingabe} type="file" accept="image/*,.heic,.heif" multiple onchange={gewaehlt} hidden />
   </label>
 </div>
@@ -70,20 +72,17 @@
     position: absolute;
     top: 3px;
     right: 3px;
-    padding: 0 0.4rem;
+    width: 1.9rem;
+    min-height: 1.9rem;
+    padding: 0;
     border-radius: 50%;
-    font-size: 0.8rem;
-    line-height: 1.6;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
     border: none;
   }
-  .knopf {
-    display: inline-block;
-    cursor: pointer;
-    padding: 0.45rem 0.9rem;
-    border: 1px solid var(--linie);
-    border-radius: 999px;
-    font-size: 0.9rem;
+  label.knopf {
+    flex-direction: row;
+    margin: 0;
+    width: max-content;
   }
 </style>

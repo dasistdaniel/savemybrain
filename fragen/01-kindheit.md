@@ -14,3 +14,15 @@
 - Wie waren deine Großeltern?
 - Wohin seid ihr in den Urlaub gefahren?
 - Was wolltest du werden, als du klein warst?
+- Welcher Geruch oder welches Geräusch bringt dich sofort zurück in deine Kindheit?
+- Wie hießt du bei deiner Familie, und woher kam der Spitzname?
+- Was hast du mit deinen Geschwistern angestellt, oder wie war es, ohne Geschwister aufzuwachsen?
+- Wo war dein liebster Platz zum Verstecken oder Alleinsein?
+- Welche Sendung, welches Buch oder welches Hörspiel durftest du als Kind nicht verpassen?
+- Wie wurde bei euch Geburtstag gefeiert?
+- Wofür hast du dein Taschengeld ausgegeben?
+- Wie hast du schwimmen oder Rad fahren gelernt?
+- Wann hast du dich als Kind so richtig verletzt?
+- Welche Aufgaben hattest du zu Hause?
+- Wer hat dich getröstet, wenn du traurig warst?
+- Was hast du als Kind geglaubt, das sich später als falsch herausgestellt hat?

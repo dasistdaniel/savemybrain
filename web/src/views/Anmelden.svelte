@@ -21,9 +21,11 @@
   }
 </script>
 
-<section class="karte anmelden">
+<section class="buehne">
   <h1>SaveMyBrain</h1>
-  <p class="leise">Erinnerungen für später.</p>
+  <p>Erinnerungen für später.</p>
+</section>
+<section class="anmelden">
   <form onsubmit={anmelden}>
     <label>
       Passwort
@@ -35,14 +37,23 @@
 </section>
 
 <style>
+  .buehne {
+    padding-top: 18vh;
+  }
+  .buehne h1 {
+    font-size: 2.4rem;
+    margin-bottom: 0.3rem;
+  }
+  .buehne p {
+    margin: 0;
+    color: var(--auf-flaeche-2);
+  }
   .anmelden {
-    margin-top: 15vh;
-    text-align: center;
+    padding: 1.2rem 0.4rem;
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    text-align: left;
+    gap: 0.6rem;
   }
 </style>

@@ -1,10 +1,17 @@
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import ImagePlus from '@lucide/svelte/icons/image-plus'
+  import MapPin from '@lucide/svelte/icons/map-pin'
+  import Mic from '@lucide/svelte/icons/mic'
+  import Pencil from '@lucide/svelte/icons/pencil'
+  import User from '@lucide/svelte/icons/user'
   import { onDestroy } from 'svelte'
   import Einordnung from '../components/Einordnung.svelte'
   import Fotos from '../components/Fotos.svelte'
   import Einladen from '../components/Einladen.svelte'
   import NamenFeld from '../components/NamenFeld.svelte'
   import Rekorder from '../components/Rekorder.svelte'
+  import Spieler from '../components/Spieler.svelte'
   import Wann from '../components/Wann.svelte'
   import { api, datumText, eintragLink, wannText, type Geschichte, type Nachfrage, type NachfragenModus } from '../lib/api'
   import { sichern } from '../lib/upload'
@@ -14,6 +21,7 @@
   let { id }: Props = $props()
 
   let g = $state<Geschichte | null>(null)
+  let fotos = $state<{ hinzufuegen: () => void } | null>(null)
   let fehler = $state('')
   let bearbeiten = $state(false)
   let neuTitel = $state('')
@@ -115,7 +123,7 @@
           erstellt: Date.now(),
           geschichteId: id,
           nachfrageId: antwortAuf?.id ?? null,
-          titel: antwortAuf ? `Antwort zu „${g?.titel}"` : `Ergänzung zu „${g?.titel}"`
+          titel: antwortAuf ? `Antwort zu „${g?.titel}“` : `Ergänzung zu „${g?.titel}“`
         },
         (a) => (fortschritt = a)
       )
@@ -156,7 +164,7 @@
   }
 </script>
 
-<p><a href="#/zeitleiste">← Zeitleiste</a></p>
+<a class="zurueck" href="#/zeitleiste"><ArrowLeft size={18} /> Zeitleiste</a>
 
 {#if fehler && !g}
   <p class="fehler">{fehler}</p>
@@ -184,39 +192,27 @@
   {:else}
     <header>
       <h1>{g.titel}</h1>
-      <p class="leise">
-        {wannText(g.passiert)}
-        · <button class="link" onclick={startBearbeiten}>bearbeiten</button>
-      </p>
-      {#if g.frage && g.frage !== g.titel}<p class="frage">„{g.frage}"</p>{/if}
-      {#if g.kategorie || g.tags.length}
-        <div class="chips">
-          {#if g.kategorie}<a class="chip kategorie" href="#/zeitleiste?kategorie={encodeURIComponent(g.kategorie)}">{g.kategorie}</a>{/if}
-          {#each g.tags as t (t)}<a class="chip" href="#/zeitleiste?tag={encodeURIComponent(t)}">{t}</a>{/each}
-        </div>
-      {/if}
-      {#if g.personen.length || g.orte.length}
-        <div class="chips namen">
-          {#each g.personen as p (p)}<a class="chip person" href={eintragLink('personen', p)}>👤 {p}</a>{/each}
-          {#each g.orte as o (o)}<a class="chip ort" href={eintragLink('orte', o)}>📍 {o}</a>{/each}
-        </div>
-      {/if}
+      <div class="kopfzeile">
+        <p class="leise">{wannText(g.passiert)}</p>
+        <button onclick={startBearbeiten}><Pencil size={16} /> Bearbeiten</button>
+      </div>
+      {#if g.frage && g.frage !== g.titel}<p class="frage">„{g.frage}“</p>{/if}
     </header>
   {/if}
 
-  <Fotos {g} geaendert={(neu) => (g = neu)} />
+  <Fotos bind:this={fotos} {g} geaendert={(neu) => (g = neu)} />
 
   {#each g.aufnahmen as a (a.datei)}
     <section class="karte aufnahme">
       <p class="leise klein">{a.von === zustand.ich?.user ? 'Erzählt' : `${a.von} erzählt`} am {datumText(a.aufgenommen)}</p>
-      {#if a.nachfrage}<p class="frage">Nachfrage: „{a.nachfrage}"</p>{/if}
+      {#if a.nachfrage}<p class="frage">Nachfrage: „{a.nachfrage}“</p>{/if}
       {#if a.typ === 'video'}
         <!-- svelte-ignore a11y_media_has_caption -->
         <video src={a.url} controls playsinline preload="metadata">
           {#if a.vtt}<track kind="captions" src={a.vtt} srclang="de" label="Deutsch" />{/if}
         </video>
       {:else}
-        <audio src={a.url} controls preload="metadata"></audio>
+        <Spieler src={a.url} />
       {/if}
       {#if korrigiere === a.datei}
         <textarea bind:value={korrekturText} rows={Math.min(20, Math.max(6, Math.ceil(korrekturText.length / 45)))}></textarea>
@@ -250,6 +246,23 @@
     </section>
   {/each}
 
+  {#if !bearbeiten}
+    <div class="einordnung">
+      {#if g.kategorie || g.tags.length}
+        <div class="chips">
+          {#if g.kategorie}<a class="chip kategorie" href="#/zeitleiste?kategorie={encodeURIComponent(g.kategorie)}">{g.kategorie}</a>{/if}
+          {#each g.tags as t (t)}<a class="chip" href="#/zeitleiste?tag={encodeURIComponent(t)}">{t}</a>{/each}
+        </div>
+      {/if}
+      {#if g.personen.length || g.orte.length}
+        <div class="chips namen">
+          {#each g.personen as p (p)}<a class="chip person" href={eintragLink('personen', p)}><User size={15} /> {p}</a>{/each}
+          {#each g.orte as o (o)}<a class="chip ort" href={eintragLink('orte', o)}><MapPin size={15} /> {o}</a>{/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
   {#if speichert}
     <section class="karte mitte">
       <p>Wird gesichert … {Math.round(fortschritt * 100)} %</p>
@@ -270,10 +283,10 @@
     </section>
   {:else}
     {#if g.nachfragen.length}
-      <section class="karte nachfragen">
+      <section class="nachfragen">
         <h2>Nachfragen</h2>
         {#each g.nachfragen as n (n.id)}
-          <div class="nachfrage">
+          <div class="karte nachfrage">
             <p>{n.text}</p>
             <div class="knoepfe">
               <button class="haupt" onclick={() => beantworten(n)}>Beantworten</button>
@@ -285,7 +298,10 @@
     {:else if g.ki_sensibel && g.nachfragen_modus === 'auto'}
       <p class="leise klein mitte">Zu dieser Geschichte stellt der PC keine Nachfragen. Ändern kannst du das unter „bearbeiten“.</p>
     {/if}
-    <p class="mitte"><button onclick={() => beantworten(null)}>＋ Etwas ergänzen</button></p>
+    <div class="knoepfe dazu">
+      <button onclick={() => beantworten(null)}><Mic size={18} /> Etwas ergänzen</button>
+      <button onclick={() => fotos?.hinzufuegen()}><ImagePlus size={18} /> Fotos hinzufügen</button>
+    </div>
   {/if}
 
   {#if !ergaenzen && !speichert && !bearbeiten}
@@ -298,52 +314,51 @@
 
 <style>
   header h1 {
-    margin-bottom: 0.2rem;
+    font-size: 2rem;
+    margin-bottom: 0.3rem;
   }
-  .namen {
-    margin-top: 0.4rem;
+  .kopfzeile {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .kopfzeile p {
+    margin: 0;
   }
   .frage {
+    font-family: var(--erzaehlschrift);
     font-style: italic;
     color: var(--text-2);
   }
-  .abschnitt {
-    color: var(--akzent);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0;
+  .aufnahme > .klein:first-child {
+    margin-top: 0;
   }
-  .nachfrage {
-    padding: 0.6rem 0;
-    border-top: 1px solid var(--linie);
-  }
-  .nachfrage p {
-    margin: 0 0 0.5rem;
-  }
-  video,
-  audio {
-    width: 100%;
-    border-radius: 12px;
+  .text {
+    margin-top: 1.2rem;
   }
   .text p {
-    line-height: 1.65;
-    margin: 0.8rem 0;
+    font-family: var(--erzaehlschrift);
+    font-size: 1.12rem;
+    line-height: 1.7;
+    margin: 0 0 1rem;
   }
-  progress {
-    width: 100%;
+  .einordnung {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 1.2rem 0 2rem;
+  }
+  .nachfrage p {
+    font-family: var(--erzaehlschrift);
+    font-size: 1.15rem;
+    line-height: 1.4;
+    margin: 0 0 0.9rem;
+  }
+  .dazu {
+    margin: 1.5rem 0 2rem;
   }
   textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    line-height: 1.6;
-    padding: 0.7rem;
-    border-radius: 10px;
-    border: 1px solid var(--linie);
-    background: inherit;
-    color: inherit;
-    resize: vertical;
+    margin-top: 1rem;
   }
   code {
     font-size: 0.8rem;

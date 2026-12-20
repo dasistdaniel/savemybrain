@@ -12,3 +12,12 @@
 - Welche Klamotten oder Frisur fandest du damals cool?
 - Womit hast du dein erstes eigenes Geld verdient?
 - Was hast du damals über die Welt gedacht, das du heute anders siehst?
+- In wen warst du zum ersten Mal verliebt?
+- Was haben deine Eltern bis heute nicht erfahren?
+- Was war dein erstes Konzert?
+- Wie habt ihr euch verabredet, bevor es Handys gab?
+- Wer war dein Vorbild, und warum?
+- Wie war dein erster Liebeskummer?
+- Was war die mutigste oder dümmste Aktion deiner Jugend?
+- Wie hast du deinen 18. Geburtstag gefeiert?
+- Wann hast du dich zum ersten Mal erwachsen gefühlt?

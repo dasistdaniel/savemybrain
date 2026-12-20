@@ -9,3 +9,10 @@
 - Wie bist du zur Schule gekommen?
 - Was hast du in den Pausen gemacht?
 - Gab es eine Prüfung oder ein Zeugnis, an das du dich besonders erinnerst?
+- Wie sah deine Schule aus, und wie roch es dort?
+- Wurdest du in der Schule geärgert, oder hast du selbst jemanden geärgert?
+- Hast du einmal geschummelt oder geschwänzt? Wie ging es aus?
+- Was war in deiner Schultasche und auf deinem Pausenbrot?
+- Was hast du in der Schule gelernt, das du bis heute brauchst?
+- Wie war der letzte Schultag?
+- Wen aus deiner Klasse würdest du gern wiedersehen?

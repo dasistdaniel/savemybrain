@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import hmac
 import json
+import logging
 import mimetypes
 import secrets
 import threading
@@ -12,6 +13,7 @@ import time
 from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
@@ -25,6 +27,7 @@ from smb_shared.verzeichnis import ARTEN as VERZEICHNIS_ARTEN, namen_liste
 VERWANDTE = {"mutter", "vater", "oma", "opa", "großmutter", "großvater", "bruder", "schwester", "onkel", "tante"}
 from smb_shared.archive import (
     GESCHICHTE,
+    PAPIERKORB,
     fotos_von,
     namen_aufraeumen,
     NACHFRAGEN_MODI,
@@ -38,8 +41,11 @@ from . import auth, fotos, tus
 from . import konto as kontodatei
 from .config import Settings
 from .db import DB
-from .fragen import frage_des_tages, kategorien, lade_fragen
+from . import fragen as fragenkatalog
+from .fragen import Abschnitt, Frage, frage_des_tages, kategorien, lade_fragen
 from .index import index_story, reindex_all
+
+log = logging.getLogger("smb_server")
 
 AUFTRAG_TIMEOUT = 2 * 3600
 MAX_VERSUCHE = 3
@@ -92,6 +98,26 @@ class NeueGeschichte(BaseModel):
     frage: str | None = Field(default=None, max_length=500)
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
+
+
+class KatalogFrage(BaseModel):
+    text: str = Field(max_length=2000)
+    zuerst: bool = False
+
+
+class KatalogAbschnitt(BaseModel):
+    name: str = Field(max_length=200)
+    fragen: list[KatalogFrage] = Field(default_factory=list, max_length=fragenkatalog.MAX_FRAGEN)
+
+
+class Katalog(BaseModel):
+    abschnitte: list[KatalogAbschnitt] = Field(max_length=200)
+
+
+class KatalogImport(BaseModel):
+    text: str = Field(max_length=1_000_000)
+    # pruefen: nur nachsehen, was drin ist
+    modus: Literal["pruefen", "ergaenzen", "ersetzen"]
 
 
 class NeueAufnahme(BaseModel):
@@ -460,14 +486,67 @@ def create_app(s: Settings) -> FastAPI:
     def beantwortet(user: str) -> set[str]:
         return {r["frage"] for r in db.all("SELECT frage FROM geschichten WHERE user=? AND frage IS NOT NULL", user)}
 
-    def alle_kategorien() -> list[str]:
-        return kategorien(lade_fragen(s.fragen))
+    def eigener_katalog(user: str) -> Path:
+        return archiv.root / user / fragenkatalog.DATEI
 
-    def pruefe_kategorie(k: str | None) -> str | None:
+    def abschnitte_von(user: str) -> list[Abschnitt]:
+        """Der eigene Katalog, sonst der mitgelieferte."""
+        pfad = eigener_katalog(user)
+        if pfad.exists():
+            try:
+                return fragenkatalog.lesen(pfad.read_text(encoding="utf-8"))
+            except ValueError as e:
+                # Von Hand verändert und nicht lesbar: Datei liegen lassen, App läuft weiter
+                log.warning("%s ist nicht lesbar (%s), nehme den mitgelieferten Katalog", pfad, e)
+        return fragenkatalog.gliedern(lade_fragen(s.fragen))
+
+    def fragen_von(user: str) -> list[Frage]:
+        return [f for a in abschnitte_von(user) for f in a.fragen]
+
+    def katalog_speichern(user: str, abschnitte: list[Abschnitt]) -> None:
+        pfad = eigener_katalog(user)
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        tmp = pfad.with_suffix(".tmp")
+        tmp.write_text(fragenkatalog.schreiben(abschnitte), encoding="utf-8")
+        tmp.replace(pfad)
+
+    def katalog_in_papierkorb(user: str) -> None:
+        pfad = eigener_katalog(user)
+        if pfad.exists():
+            korb = archiv.root / user / PAPIERKORB
+            korb.mkdir(parents=True, exist_ok=True)
+            pfad.replace(korb / f"fragen-{dt.datetime.now():%Y-%m-%d-%H%M%S-%f}.md")
+
+    def katalog_antwort(user: str) -> dict:
+        erledigt = beantwortet(user)
+        abschnitte = abschnitte_von(user)
+        da = {f.text.lower() for a in abschnitte for f in a.fragen}
+        return {
+            "eigener": eigener_katalog(user).exists(),
+            "abschnitte": [
+                {
+                    "name": a.name,
+                    "fragen": [{"text": f.text, "zuerst": f.zuerst, "beantwortet": f.text in erledigt} for f in a.fragen],
+                }
+                for a in abschnitte
+            ],
+            # Mitgelieferte Fragen, die im eigenen Katalog fehlen (gelöscht oder nach einem Update neu)
+            "fehlende": sum(f.text.lower() not in da for f in lade_fragen(s.fragen)),
+        }
+
+    def alle_kategorien(user: str) -> list[str]:
+        """Abschnitte des Katalogs und dazu, was in Geschichten noch benutzt wird (umbenannt oder gelöscht)."""
+        namen = kategorien(fragen_von(user))
+        benutzt = db.all(
+            "SELECT DISTINCT kategorie FROM geschichten WHERE user=? AND kategorie IS NOT NULL ORDER BY kategorie", user
+        )
+        return namen + [r["kategorie"] for r in benutzt if r["kategorie"] and r["kategorie"] not in namen]
+
+    def pruefe_kategorie(k: str | None, user: str) -> str | None:
         k = (k or "").strip()
         if not k:
             return None
-        if k not in alle_kategorien():
+        if k not in alle_kategorien(user):
             raise HTTPException(422, "Unbekannte Kategorie")
         return k
 
@@ -570,7 +649,7 @@ def create_app(s: Settings) -> FastAPI:
 
     @app.get("/api/kategorien")
     def kategorien_liste(user: str = Depends(aktueller_user)):
-        return {"kategorien": alle_kategorien(), "tags": bekannte_tags(user)}
+        return {"kategorien": alle_kategorien(user), "tags": bekannte_tags(user)}
 
     @app.get("/api/namen")
     def namen_lesen(user: str = Depends(aktueller_user)):
@@ -586,12 +665,12 @@ def create_app(s: Settings) -> FastAPI:
         erledigt = beantwortet(user)
         return [
             {"id": f.id, "text": f.text, "abschnitt": f.abschnitt, "beantwortet": f.text in erledigt}
-            for f in lade_fragen(s.fragen)
+            for f in fragen_von(user)
         ]
 
     @app.get("/api/fragen/heute")
     def heute(ueberspringen: int = 0, user: str = Depends(aktueller_user)):
-        alle = lade_fragen(s.fragen)
+        alle = fragen_von(user)
         erledigt = beantwortet(user)
         offen = [f for f in alle if f.text not in erledigt]
         f = frage_des_tages(offen, dt.date.today(), ueberspringen)
@@ -599,6 +678,67 @@ def create_app(s: Settings) -> FastAPI:
             "frage": None if f is None else {"id": f.id, "text": f.text, "abschnitt": f.abschnitt},
             "offen": len(offen),
             "gesamt": len(alle),
+        }
+
+    @app.get("/api/katalog")
+    def katalog_lesen(user: str = Depends(aktueller_user)):
+        return katalog_antwort(user)
+
+    @app.put("/api/katalog")
+    def katalog_aendern(daten: Katalog, user: str = Depends(aktueller_user)):
+        try:
+            neu = fragenkatalog.ordnen([(a.name, [(f.text, f.zuerst) for f in a.fragen]) for a in daten.abschnitte])
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        with archiv.lock:
+            katalog_speichern(user, neu)
+        return katalog_antwort(user)
+
+    @app.delete("/api/katalog")
+    def katalog_zuruecksetzen(user: str = Depends(aktueller_user)):
+        """Wieder der mitgelieferte Katalog. Der eigene landet im Papierkorb."""
+        with archiv.lock:
+            katalog_in_papierkorb(user)
+        return katalog_antwort(user)
+
+    @app.post("/api/katalog/standard")
+    def katalog_standard_dazu(user: str = Depends(aktueller_user)):
+        """Fehlende mitgelieferte Fragen in den eigenen Katalog aufnehmen."""
+        with archiv.lock:
+            if eigener_katalog(user).exists():
+                standard = fragenkatalog.gliedern(lade_fragen(s.fragen))
+                katalog_speichern(user, fragenkatalog.ergaenzen(abschnitte_von(user), standard))
+        return katalog_antwort(user)
+
+    @app.get("/api/katalog/export")
+    def katalog_export(user: str = Depends(aktueller_user)):
+        return Response(
+            fragenkatalog.schreiben(abschnitte_von(user)),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="fragenkatalog-{dt.date.today()}.md"'},
+        )
+
+    @app.post("/api/katalog/import")
+    def katalog_import(daten: KatalogImport, user: str = Depends(aktueller_user)):
+        try:
+            neu = fragenkatalog.lesen(daten.text)
+            if not fragenkatalog.anzahl(neu):
+                raise ValueError("In der Datei stehen keine Fragen.")
+            with archiv.lock:
+                alt = abschnitte_von(user)
+                zusammen = fragenkatalog.ergaenzen(alt, neu)
+                if daten.modus == "ergaenzen":
+                    katalog_speichern(user, zusammen)
+                elif daten.modus == "ersetzen":
+                    katalog_in_papierkorb(user)
+                    katalog_speichern(user, neu)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return {
+            "fragen": fragenkatalog.anzahl(neu),
+            "abschnitte": len(neu),
+            "neu": fragenkatalog.anzahl(zusammen) - fragenkatalog.anzahl(alt),
+            "katalog": katalog_antwort(user),
         }
 
     # --- Geschichten ------------------------------------------------------------
@@ -697,10 +837,10 @@ def create_app(s: Settings) -> FastAPI:
 
     @app.post("/api/geschichten", status_code=201)
     def anlegen(daten: NeueGeschichte, user: str = Depends(aktueller_user)):
-        kategorie = pruefe_kategorie(daten.kategorie)
+        kategorie = pruefe_kategorie(daten.kategorie, user)
         if kategorie is None and daten.frage:
             # Antwort auf eine Frage: Kategorie ist deren Lebensabschnitt
-            kategorie = next((f.abschnitt for f in lade_fragen(s.fragen) if f.text == daten.frage.strip()), None)
+            kategorie = next((f.abschnitt for f in fragen_von(user) if f.text == daten.frage.strip()), None)
         quelle, mime = upload_uebernehmen(daten.upload_id, user)
         try:
             ordner = archiv.create_story(
@@ -723,7 +863,7 @@ def create_app(s: Settings) -> FastAPI:
         if "freigabe" in felder and felder["freigabe"] not in FREIGABEN:
             raise HTTPException(422, "Unbekannte Freigabe")
         if "kategorie" in felder:
-            felder["kategorie"] = pruefe_kategorie(felder["kategorie"])
+            felder["kategorie"] = pruefe_kategorie(felder["kategorie"], user)
         if felder.get("nachfragen_modus") is not None and felder["nachfragen_modus"] not in NACHFRAGEN_MODI:
             raise HTTPException(422, "Unbekannte Einstellung für Nachfragen")
         with archiv.lock:
@@ -968,7 +1108,7 @@ def create_app(s: Settings) -> FastAPI:
                 "titel": row["titel"],
                 "frage": row["frage"],
                 "text": "\n\n".join(t for t in texte if t)[:12000],
-                "kategorien": alle_kategorien(),
+                "kategorien": alle_kategorien(row["user"]),
                 "tags_bekannt": bekannte_tags(row["user"])[:80],
             }
         # Eigene Namensliste zuerst, dann Personen und Orte mit Namen (Verwandtschaftswörter kennt Whisper)
@@ -1006,7 +1146,7 @@ def create_app(s: Settings) -> FastAPI:
         with archiv.lock:
             ordner, _ = finde(row["geschichte_id"], row["user"])
             if row["art"] == "tags":
-                kategorie = daten.kategorie if daten.kategorie in alle_kategorien() else None
+                kategorie = daten.kategorie if daten.kategorie in alle_kategorien(row["user"]) else None
                 archiv.set_auto_tags(ordner, kategorie, daten.tags)
             elif row["art"] == "nachfragen":
                 archiv.set_nachfragen(ordner, daten.fragen, daten.sensibel)

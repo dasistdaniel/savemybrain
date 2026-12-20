@@ -9,12 +9,18 @@ macht die App: Abschrift, Einordnung, Menschen und Orte, behutsame Nachfragen.
 Alles läuft bei dir zu Hause. Das Archiv ist ein normaler Ordner mit Markdown-Dateien und den
 Originalaufnahmen, lesbar auch ohne die App, auch in 30 Jahren.
 
-<p>
-  <img src="docs/bilder/heute.png" width="200" alt="heute">
-  <img src="docs/bilder/geschichte.png" width="200" alt="geschichte">
-  <img src="docs/bilder/zeitleiste.png" width="200" alt="zeitleiste">
-  <img src="docs/bilder/einstellungen-ki.png" width="200" alt="einstellungen-ki">
-</p>
+<table>
+  <tr>
+    <td align="center"><img src="docs/bilder/heute.png" width="240" alt="Startseite mit Frage des Tages und Aufnahmeknopf"><br>Jeden Tag eine Frage</td>
+    <td align="center"><img src="docs/bilder/geschichte.png" width="240" alt="Eine Geschichte mit Foto, Player und Text"><br>Aufnahme, Abschrift, Fotos</td>
+    <td align="center"><img src="docs/bilder/zeitleiste.png" width="240" alt="Zeitleiste mit drei Geschichten"><br>Zeitleiste nach Jahren</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/bilder/menschen-orte.png" width="240" alt="Liste der Menschen aus den Geschichten"><br>Menschen und Orte</td>
+    <td align="center"><img src="docs/bilder/fragenkatalog.png" width="240" alt="Fragenkatalog mit Export und Import"><br>Fragenkatalog zum Anpassen</td>
+    <td align="center"><img src="docs/bilder/einstellungen-ki.png" width="240" alt="Seite KI und Datenschutz"><br>Sichtbar, ob etwas das Haus verlässt</td>
+  </tr>
+</table>
 
 ## Installieren (ein Rechner)
 
@@ -102,7 +108,7 @@ Papier aufbewahren, ohne ihn sind die Sicherungen nicht lesbar.
 | `server/` | FastAPI: Anmeldung, Upload (tus), Index (SQLite), Aufträge für den Abschreib-Dienst |
 | `web/` | Svelte-Oberfläche, Web-App fürs Handy |
 | `worker/` | Abschreib-Dienst: faster-whisper, Ollama für Tags und Nachfragen |
-| `fragen/` | Fragenkatalog, eine Datei pro Lebensabschnitt |
+| `fragen/` | Mitgelieferter Fragenkatalog, eine Datei pro Lebensabschnitt. Eigene Änderungen in der App unter Einstellungen → Fragenkatalog, sie liegen als `fragen.md` im Archiv |
 | `deploy/` | Container-Start, Backup-Skript und systemd-Timer |
 
 Die Datenbank ist nur ein Index und wird beim Start und alle 5 Minuten aus den Dateien neu aufgebaut.

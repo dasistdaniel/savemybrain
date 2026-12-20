@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import MapPin from '@lucide/svelte/icons/map-pin'
+  import User from '@lucide/svelte/icons/user'
   import { api, eintragLink, wannText, type VerzeichnisArt, type VerzeichnisEintrag } from '../lib/api'
   import { gehe } from '../lib/zustand.svelte'
 
@@ -85,7 +88,7 @@
   }
 </script>
 
-<p><a href="#/{art}">← {person ? 'Personen' : 'Orte'}</a></p>
+<a class="zurueck" href="#/{art}"><ArrowLeft size={18} /> {person ? 'Menschen' : 'Orte'}</a>
 
 {#if fehler && !e}
   <p class="fehler">{fehler}</p>
@@ -113,7 +116,7 @@
     </section>
   {:else}
     <header>
-      <h1>{person ? '👤' : '📍'} {e.name}</h1>
+      <h1>{e.name}</h1>
       {#if e.beziehung || e.lebensdaten}<p class="leise">{[e.beziehung, e.lebensdaten].filter(Boolean).join(' · ')}</p>{/if}
       {#if e.auch.length}<p class="leise klein">Auch: {e.auch.join(', ')}</p>{/if}
       <p class="leise klein">
@@ -145,10 +148,12 @@
 
   <h2>{e.geschichten.length === 1 ? '1 Geschichte' : `${e.geschichten.length} Geschichten`}</h2>
   {#each e.geschichten as g (g.id)}
-    <a class="karte geschichte" class:mitbild={g.titelbild} href="#/geschichte/{g.id}">
+    <a class="karte eintrag" href="#/geschichte/{g.id}">
+      <span>
+        <span class="titel">{g.titel}</span>
+        <span class="leise klein">{wannText(g.passiert)}{g.kategorie ? ` · ${g.kategorie}` : ''}</span>
+      </span>
       {#if g.titelbild}<img src={g.titelbild} alt="" loading="lazy" />{/if}
-      <span class="titel">{g.titel}</span>
-      <span class="leise klein">{wannText(g.passiert)}{g.kategorie ? ` · ${g.kategorie}` : ''}</span>
     </a>
   {:else}
     <p class="leise">In keiner Geschichte erwähnt.</p>
@@ -157,8 +162,8 @@
   {#if e.mit_personen.length || e.mit_orte.length}
     <h2>Kommt vor mit</h2>
     <div class="chips">
-      {#each e.mit_personen as p (p)}<a class="chip" href={eintragLink('personen', p)}>👤 {p}</a>{/each}
-      {#each e.mit_orte as o (o)}<a class="chip" href={eintragLink('orte', o)}>📍 {o}</a>{/each}
+      {#each e.mit_personen as p (p)}<a class="chip" href={eintragLink('personen', p)}><User size={15} /> {p}</a>{/each}
+      {#each e.mit_orte as o (o)}<a class="chip" href={eintragLink('orte', o)}><MapPin size={15} /> {o}</a>{/each}
     </div>
   {/if}
 
@@ -170,57 +175,27 @@
     margin-bottom: 0.2rem;
   }
   header p {
-    margin: 0.2rem 0;
+    margin: 0.3rem 0;
   }
   h2 {
-    margin-top: 1.6rem;
-    font-size: 1.05rem;
+    margin-top: 1.8rem;
+  }
+  .karte h2 {
+    margin-top: 0;
+  }
+  .text {
+    margin-top: 1rem;
   }
   .text p {
-    line-height: 1.65;
+    font-family: var(--erzaehlschrift);
+    font-size: 1.08rem;
+    line-height: 1.7;
     margin: 0.6rem 0;
   }
-  .geschichte {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    text-decoration: none;
-    color: inherit;
-    margin-bottom: 0.5rem;
-    padding: 0.8rem 1rem;
-    position: relative;
-  }
-  .geschichte.mitbild {
-    padding-left: 5.6rem;
-    min-height: 4.4rem;
-    justify-content: center;
-  }
-  .geschichte img {
-    position: absolute;
-    left: 0.6rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 4.2rem;
-    height: 4.2rem;
-    object-fit: cover;
-    border-radius: 8px;
-  }
-  .titel {
-    font-weight: 600;
-  }
-  textarea,
   input {
     width: 100%;
-    box-sizing: border-box;
   }
-  textarea {
-    font: inherit;
-    line-height: 1.6;
-    padding: 0.7rem;
-    border-radius: 10px;
-    border: 1px solid var(--linie);
-    background: inherit;
-    color: inherit;
-    resize: vertical;
+  .karte > input {
+    margin-bottom: 0.9rem;
   }
 </style>

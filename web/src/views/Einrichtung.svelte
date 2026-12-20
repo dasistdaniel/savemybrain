@@ -41,9 +41,11 @@
   }
 </script>
 
-<section class="karte einrichtung">
+<section class="buehne">
   <h1>Willkommen bei SaveMyBrain</h1>
-  <p class="leise">Zuerst ein paar Angaben. Alles lässt sich später in den Einstellungen ändern.</p>
+  <p>Zuerst ein paar Angaben. Alles lässt sich später in den Einstellungen ändern.</p>
+</section>
+<section class="einrichtung">
   <form onsubmit={einrichten}>
     <label>
       Einrichtungscode
@@ -82,17 +84,19 @@
 </section>
 
 <style>
+  .buehne p {
+    margin: 0;
+    color: var(--auf-flaeche-2);
+  }
   .einrichtung {
-    margin-top: 8vh;
+    padding: 0.8rem 0.4rem;
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.4rem;
   }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
+  label .klein {
+    font-weight: 400;
   }
 </style>

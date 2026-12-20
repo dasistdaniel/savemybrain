@@ -1,5 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import CalendarDays from '@lucide/svelte/icons/calendar-days'
+  import Mic from '@lucide/svelte/icons/mic'
+  import Settings from '@lucide/svelte/icons/settings'
+  import Users from '@lucide/svelte/icons/users'
   import { api, wennAbgemeldet } from './lib/api'
   import { zustand } from './lib/zustand.svelte'
   import Anmelden from './views/Anmelden.svelte'
@@ -43,13 +47,25 @@
     return { art: m[1] as VerzeichnisArt, name }
   })
 
+  const ziele = $derived([
+    { ziel: '#/', name: 'Heute', symbol: Mic, aktiv: zustand.route === '#/' },
+    {
+      ziel: '#/zeitleiste',
+      name: 'Zeitleiste',
+      symbol: CalendarDays,
+      aktiv: zustand.route.startsWith('#/zeitleiste') || geschichteId !== null
+    },
+    { ziel: '#/personen', name: 'Menschen', symbol: Users, aktiv: verzeichnis !== null },
+    { ziel: '#/einstellungen', name: 'Einstellungen', symbol: Settings, aktiv: einstellung !== null }
+  ])
+
   async function abmelden() {
     await api.abmelden()
     zustand.ich = null
   }
 </script>
 
-<main>
+<main class:mit-nav={zustand.ich && !gastToken}>
   {#if gastToken}
     <!-- Einladungslink: ohne Anmeldung, auch wenn jemand angemeldet ist -->
     {#key gastToken}<Gast token={gastToken} />{/key}
@@ -60,13 +76,16 @@
   {:else if !zustand.ich}
     <Anmelden />
   {:else}
-    <nav>
-      <a href="#/" class:aktiv={zustand.route === '#/'}>Heute</a>
-      <a href="#/zeitleiste" class:aktiv={zustand.route.startsWith('#/zeitleiste')}>Zeitleiste</a>
-      <a href="#/personen" class:aktiv={verzeichnis !== null}>Menschen & Orte</a>
-      <span class="platz"></span>
-      <a href="#/einstellungen" class:aktiv={einstellung !== null} aria-label="Einstellungen" title="Einstellungen">⚙</a>
-    </nav>
+    {#if !zustand.nimmtAuf}
+      <nav aria-label="Hauptnavigation">
+        {#each ziele as z (z.ziel)}
+          <a href={z.ziel} class:aktiv={z.aktiv} aria-current={z.aktiv ? 'page' : undefined}>
+            <z.symbol size={22} strokeWidth={z.aktiv ? 2.4 : 1.8} aria-hidden="true" />
+            <span>{z.name}</span>
+          </a>
+        {/each}
+      </nav>
+    {/if}
     {#if geschichteId}
       {#key geschichteId}<Geschichte id={geschichteId} />{/key}
     {:else if verzeichnis?.name}
@@ -86,26 +105,52 @@
 
 <style>
   nav {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    padding: 0.5rem 0 1rem;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--karte);
+    border-top: 1px solid var(--linie);
+    padding-bottom: env(safe-area-inset-bottom);
   }
   nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    height: var(--navhoehe);
+    font-size: 0.75rem;
+    line-height: 1;
     text-decoration: none;
     color: var(--text-2);
-    font-weight: 600;
-    padding-bottom: 2px;
-  }
-  nav a[aria-label='Einstellungen'] {
-    font-size: 1.3rem;
-    line-height: 1;
   }
   nav a.aktiv {
-    color: var(--text);
-    border-bottom: 2px solid var(--akzent);
+    color: var(--akzent);
+    font-weight: 700;
   }
-  .platz {
-    flex: 1;
+  @media (max-width: 370px) {
+    nav a {
+      font-size: 0.66rem;
+    }
+  }
+  @media (min-width: 720px) {
+    nav {
+      position: static;
+      background: none;
+      border: 0;
+      margin-bottom: 1.25rem;
+    }
+    nav a {
+      flex-direction: row;
+      gap: 0.5rem;
+      height: 2.75rem;
+      font-size: 0.95rem;
+      border-radius: 12px;
+    }
+    nav a.aktiv {
+      background: var(--karte-2);
+    }
   }
 </style>

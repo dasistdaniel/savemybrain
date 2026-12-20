@@ -10,3 +10,15 @@
 - Was sollen deine Kinder über dich wissen, das sie vielleicht nicht wissen?
 - Wie sieht für dich ein perfekter Tag aus?
 - Wovon träumst du noch?
+- Was kannst du richtig gut, und wie hast du es gelernt?
+- Worüber kannst du Tränen lachen?
+- Wovor hast du heute Angst, und wovor nicht mehr?
+- Was war der beste Rat, den dir jemand gegeben hat?
+- Wer hat dir einmal geholfen, ohne dass du es erwartet hast?
+- Woran glaubst du?
+- Welche kleine Gewohnheit gehört unbedingt zu deinem Tag?
+- Wann hast du einmal großes Glück gehabt?
+- Was hast du erst spät im Leben verstanden?
+- Was würdest du deinem jüngeren Ich mit 20 sagen?
+- Wofür bist du dankbar?
+- Wie möchtest du in Erinnerung bleiben?

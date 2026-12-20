@@ -61,6 +61,7 @@ Du brauchst kein besonderes Programm, um es zu lesen.
 - `personen/` und `orte/`: je eine Datei zu Menschen und Orten, die in den Geschichten
   vorkommen, mit Notizen. Unter `auch:` stehen andere Namen derselben Person, etwa „Mama“.
   Welche Geschichte wen erwähnt, steht oben in jeder `geschichte.md` unter `personen:` und `orte:`.
+- `fragen.md`: die Fragen, die zum Erzählen gestellt werden (nur, wenn sie angepasst wurden).
 - `papierkorb/`: Entferntes wird nicht gelöscht, sondern landet hier.
 
 Am schönsten ist es, die Aufnahmen anzuhören. Die Abschriften hat ein Computer
@@ -110,6 +111,7 @@ def namen_aufraeumen(zeilen: list[str]) -> list[str]:
 FRUEHERE_LIES_MICH = {
     "57cdb3058b2255add374ea5da711a6048f2bbc131a75ea70a8b909ddf4ac535c",
     "91cb2b2b1cafe31a07792f3888595e11bbc00cca3ab99a8cdebff7889a2810b0",
+    "805af8879abedfe16ce39875faf02968a87f1aeae4c8209f29d9e7fe414aa801",
 }
 
 FOTO_ENDUNGEN = {

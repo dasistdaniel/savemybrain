@@ -54,13 +54,6 @@
 
 <style>
   textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    line-height: 1.6;
-    padding: 0.7rem;
-    border-radius: 10px;
-    border: 1px solid var(--linie);
-    resize: vertical;
+    margin-bottom: 0.8rem;
   }
 </style>

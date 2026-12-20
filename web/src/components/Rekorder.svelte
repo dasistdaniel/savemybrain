@@ -1,10 +1,18 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
+  import Mic from '@lucide/svelte/icons/mic'
+  import Pause from '@lucide/svelte/icons/pause'
+  import Play from '@lucide/svelte/icons/play'
+  import Square from '@lucide/svelte/icons/square'
+  import Video from '@lucide/svelte/icons/video'
+  import { zustand } from '../lib/zustand.svelte'
 
   type Props = {
     onfertig: (blob: Blob, mime: string, dauer: number) => void
+    /** Knopf ragt in die farbige Fläche darüber (Klasse „buehne mit-knopf“) */
+    ueberlappt?: boolean
   }
-  let { onfertig }: Props = $props()
+  let { onfertig, ueberlappt = false }: Props = $props()
 
   let art = $state<'audio' | 'video'>('audio')
   let phase = $state<'bereit' | 'laeuft' | 'pause'>('bereit')
@@ -122,7 +130,12 @@
     if (vorschau) vorschau.srcObject = null
   }
 
+  $effect(() => {
+    zustand.nimmtAuf = phase !== 'bereit'
+  })
+
   onDestroy(() => {
+    zustand.nimmtAuf = false
     if (rekorder && rekorder.state !== 'inactive') {
       rekorder.onstop = null
       rekorder.stop()
@@ -131,37 +144,36 @@
   })
 </script>
 
-<div class="rekorder">
-  {#if phase === 'bereit'}
-    <div class="umschalter" role="radiogroup" aria-label="Art der Aufnahme">
-      <button class:aktiv={art === 'audio'} onclick={() => (art = 'audio')} role="radio" aria-checked={art === 'audio'}>
-        🎙️ Erzählen
-      </button>
-      <button class:aktiv={art === 'video'} onclick={() => (art = 'video')} role="radio" aria-checked={art === 'video'}>
-        🎥 Mit Video
-      </button>
-    </div>
-  {/if}
-
+<div class="rekorder" class:ueberlappt={ueberlappt && phase === 'bereit'}>
   <video bind:this={vorschau} class="vorschau" class:sichtbar={art === 'video' && phase !== 'bereit'} muted playsinline></video>
 
   {#if phase === 'bereit'}
     <button class="aufnahme" onclick={start} aria-label="Aufnahme starten">
-      <span class="punkt"></span>
+      {#if art === 'video'}<Video size={40} />{:else}<Mic size={40} />{/if}
     </button>
-    <p class="hinweis">Antippen und einfach erzählen.</p>
+    <p class="hinweis">Antippen und einfach erzählen</p>
+    <div class="umschalter" role="radiogroup" aria-label="Art der Aufnahme">
+      <button class:aktiv={art === 'audio'} onclick={() => (art = 'audio')} role="radio" aria-checked={art === 'audio'}>
+        Nur Ton
+      </button>
+      <button class:aktiv={art === 'video'} onclick={() => (art = 'video')} role="radio" aria-checked={art === 'video'}>
+        Mit Video
+      </button>
+    </div>
   {:else}
     <div class="laufend">
       <div class="zeit" class:blinkt={phase === 'pause'}>{zeit(sekunden)}</div>
       <div class="pegel"><div style="width: {Math.round(pegel * 100)}%"></div></div>
       <div class="knoepfe">
-        <button class="zweit" onclick={pause}>{phase === 'pause' ? '▶ Weiter' : '⏸ Pause'}</button>
-        <button class="stopp" onclick={stopp}>■ Fertig</button>
+        <button onclick={pause}>
+          {#if phase === 'pause'}<Play size={18} /> Weiter{:else}<Pause size={18} /> Pause{/if}
+        </button>
+        <button class="haupt" onclick={stopp}><Square size={16} fill="currentColor" /> Fertig</button>
       </div>
     </div>
   {/if}
 
-  {#if fehler}<p class="fehler">{fehler}</p>{/if}
+  {#if fehler}<p class="fehler mitte">{fehler}</p>{/if}
 </div>
 
 <style>
@@ -169,7 +181,28 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
+    gap: 0.9rem;
+    padding: 1rem 0;
+  }
+  .rekorder.ueberlappt {
+    padding-top: 0;
+    margin-top: -3.25rem;
+  }
+  .aufnahme {
+    width: 6.5rem;
+    height: 6.5rem;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--sonne);
+    color: var(--auf-sonne);
+    transition: transform 0.12s ease-out;
+  }
+  .aufnahme:active {
+    transform: scale(0.95);
+  }
+  .hinweis {
+    margin: 0;
+    font-size: 1.05rem;
   }
   .umschalter {
     display: flex;
@@ -178,42 +211,22 @@
     padding: 4px;
   }
   .umschalter button {
-    border: 0;
     background: transparent;
-    padding: 0.55rem 1.1rem;
+    min-height: 2.4rem;
+    padding: 0.35rem 1.1rem;
     border-radius: 999px;
-    font-size: 1rem;
+    font-size: 0.95rem;
+    font-weight: 400;
     color: var(--text-2);
   }
   .umschalter button.aktiv {
     background: var(--karte);
     color: var(--text);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-  }
-  .aufnahme {
-    width: 96px;
-    height: 96px;
-    border-radius: 50%;
-    border: 4px solid var(--rot);
-    background: var(--karte);
-    display: grid;
-    place-items: center;
-  }
-  .punkt {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: var(--rot);
-  }
-  .hinweis {
-    color: var(--text-2);
-    margin: 0;
+    font-weight: 600;
   }
   .vorschau {
     display: none;
-    width: 100%;
     max-height: 50vh;
-    border-radius: 12px;
     background: #000;
     transform: scaleX(-1);
   }
@@ -225,10 +238,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.9rem;
+    gap: 1.1rem;
   }
   .zeit {
-    font-size: 2.6rem;
+    font-size: 3.4rem;
+    line-height: 1.1;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
   }
@@ -242,27 +256,14 @@
   }
   .pegel {
     width: 70%;
-    height: 8px;
+    height: 10px;
     background: var(--karte-2);
-    border-radius: 4px;
+    border-radius: 5px;
     overflow: hidden;
   }
   .pegel div {
     height: 100%;
-    background: var(--gruen);
+    background: var(--sonne);
     transition: width 0.08s;
-  }
-  .knoepfe {
-    display: flex;
-    gap: 0.75rem;
-  }
-  .stopp {
-    background: var(--rot);
-    color: white;
-    border: 0;
-  }
-  .fehler {
-    color: var(--rot);
-    text-align: center;
   }
 </style>

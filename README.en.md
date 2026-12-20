@@ -12,12 +12,18 @@ recordings, readable without the app, still readable in 30 years.
 > **Language:** the user interface, the question catalogue and the AI prompts are currently
 > **German only**. Translations are welcome.
 
-<p>
-  <img src="docs/bilder/heute.png" width="200" alt="heute">
-  <img src="docs/bilder/geschichte.png" width="200" alt="geschichte">
-  <img src="docs/bilder/zeitleiste.png" width="200" alt="zeitleiste">
-  <img src="docs/bilder/einstellungen-ki.png" width="200" alt="einstellungen-ki">
-</p>
+<table>
+  <tr>
+    <td align="center"><img src="docs/bilder/heute.png" width="240" alt="Start page with question and record button"><br>One question a day</td>
+    <td align="center"><img src="docs/bilder/geschichte.png" width="240" alt="A story with photo, player and text"><br>Recording, transcript, photos</td>
+    <td align="center"><img src="docs/bilder/zeitleiste.png" width="240" alt="Timeline with three stories"><br>Timeline by year</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/bilder/menschen-orte.png" width="240" alt="List of people from the stories"><br>People and places</td>
+    <td align="center"><img src="docs/bilder/fragenkatalog.png" width="240" alt="Question catalogue with export and import"><br>Editable question catalogue</td>
+    <td align="center"><img src="docs/bilder/einstellungen-ki.png" width="240" alt="AI and privacy page"><br>Shows whether data leaves home</td>
+  </tr>
+</table>
 
 ## Install (one machine)
 

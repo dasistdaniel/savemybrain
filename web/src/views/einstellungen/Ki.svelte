@@ -73,14 +73,14 @@
     margin: 0;
   }
   .warnung {
-    border-left: 4px solid var(--akzent);
+    border: 2px solid var(--gelb);
   }
   .marke {
     margin-left: 0.4rem;
     padding: 0 0.4rem;
     border-radius: 0.3rem;
-    background: var(--akzent);
-    color: var(--hintergrund, #000);
+    background: var(--sonne);
+    color: var(--auf-sonne);
     font-size: 0.8rem;
   }
 </style>

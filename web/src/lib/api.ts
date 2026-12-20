@@ -144,10 +144,26 @@ export type Profil = {
 
 export type EinrichtungDaten = { code: string; name: string; passwort: string; rolle: string; publikum: string }
 
+export type KatalogFrage = { text: string; zuerst: boolean; beantwortet: boolean }
+export type KatalogAbschnitt = { name: string; fragen: KatalogFrage[] }
+export type Katalog = {
+  /** eigene Fassung statt des mitgelieferten Katalogs */
+  eigener: boolean
+  abschnitte: KatalogAbschnitt[]
+  fehlende: number
+}
+export type KatalogImport = { fragen: number; abschnitte: number; neu: number; katalog: Katalog }
+
 export type Anbieter = { art: string; host?: string; modell?: string; geraet?: string; extern: boolean }
 export type KiStatus = { zeit: number | null; abschrift: Anbieter | null; ki: Anbieter | null }
 
 export const api = {
+  katalog: () => anfrage<Katalog>('GET', '/api/katalog'),
+  katalogSpeichern: (abschnitte: KatalogAbschnitt[]) => anfrage<Katalog>('PUT', '/api/katalog', { abschnitte }),
+  katalogZuruecksetzen: () => anfrage<Katalog>('DELETE', '/api/katalog'),
+  katalogStandardDazu: () => anfrage<Katalog>('POST', '/api/katalog/standard'),
+  katalogImport: (text: string, modus: 'pruefen' | 'ergaenzen' | 'ersetzen') =>
+    anfrage<KatalogImport>('POST', '/api/katalog/import', { text, modus }),
   kiStatus: () => anfrage<KiStatus>('GET', '/api/ki-status'),
   einrichtungNoetig: () => anfrage<{ noetig: boolean }>('GET', '/api/einrichtung'),
   einrichten: (d: EinrichtungDaten) => anfrage<Ich>('POST', '/api/einrichtung', d),

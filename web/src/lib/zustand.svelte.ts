@@ -5,6 +5,8 @@ export const zustand = $state({
   geprueft: false,
   // Frische Installation: erst einrichten, dann anmelden
   einrichtung: false,
+  // Während einer Aufnahme ist die Navigation weg, damit kein Fehltipp sie abbricht
+  nimmtAuf: false,
   route: location.hash || '#/'
 })
 

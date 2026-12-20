@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Seite für eingeladene Freunde: ohne Konto, nur diese eine Frage. */
   import Rekorder from '../components/Rekorder.svelte'
+  import Spieler from '../components/Spieler.svelte'
   import { api, type GastEinladung } from '../lib/api'
   import { hochladen } from '../lib/upload'
 
@@ -66,7 +67,7 @@
 {:else if !e}
   <p class="leise mitte">…</p>
 {:else}
-  <section class="karte frage">
+  <section class="buehne" class:mit-knopf={!sendet && !fertig && !aufnahme}>
     <p class="abschnitt">{e.von} möchte dich etwas fragen</p>
     <h1>{e.frage}</h1>
   </section>
@@ -79,7 +80,7 @@
     </section>
   {:else if fertig}
     <section class="karte mitte">
-      <h2>Danke, {name.trim() || e.name}! 💛</h2>
+      <h2>Danke, {name.trim() || e.name}!</h2>
       <p>Deine Antwort ist bei {e.von} angekommen.</p>
       <p class="leise klein">Dir fällt noch etwas ein? Du kannst einfach noch eine Aufnahme machen.</p>
       <button onclick={() => (fertig = false)}>Noch etwas erzählen</button>
@@ -91,7 +92,7 @@
         <!-- svelte-ignore a11y_media_has_caption -->
         <video src={aufnahme.url} controls playsinline></video>
       {:else}
-        <audio src={aufnahme.url} controls></audio>
+        <Spieler src={aufnahme.url} />
       {/if}
       <label>Dein Name <input bind:value={name} maxlength="60" /></label>
       <label class="zustimmung">
@@ -108,8 +109,8 @@
       {#if fehler}<p class="fehler">{fehler}</p>{/if}
     </section>
   {:else}
-    <section class="karte">
-      <Rekorder onfertig={aufgenommen} />
+    <section>
+      <Rekorder onfertig={aufgenommen} ueberlappt />
       <p class="leise klein mitte">Einfach erzählen, so lange du magst. Vor dem Senden kannst du es dir noch einmal anhören.</p>
     </section>
   {/if}
@@ -126,31 +127,24 @@
 {/if}
 
 <style>
-  .abschnitt {
-    color: var(--akzent);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0;
+  .buehne {
+    margin-bottom: 1rem;
   }
-  video,
-  audio {
-    width: 100%;
-    border-radius: 12px;
-  }
-  progress {
-    width: 100%;
+  .buehne.mit-knopf {
+    margin-bottom: 0;
   }
   .zustimmung {
     display: flex;
     flex-direction: row;
-    gap: 0.6rem;
+    gap: 0.7rem;
     align-items: flex-start;
     font-weight: 400;
     margin: 1rem 0;
   }
   .zustimmung input {
-    margin-top: 0.25rem;
+    width: 1.3rem;
+    height: 1.3rem;
+    margin-top: 0.1rem;
     flex: none;
   }
   details {

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
+  import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
   import { api, MONATE, type GeschichteKurz } from '../lib/api'
   import { zustand } from '../lib/zustand.svelte'
 
+  let filterOffen = $state(false)
   let geschichten = $state<GeschichteKurz[] | null>(null)
 
   onMount(async () => {
@@ -57,40 +60,55 @@
     <p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>
   </section>
 {:else}
-  {#if kategorien.length || haeufigeTags.length}
-    <div class="chips filter">
-      {#each kategorien as k (k)}
-        <a class="chip kategorie" class:an={filter.kategorie === k} href={link('kategorie', k)}>{k}</a>
-      {/each}
-      {#each haeufigeTags as t (t)}
-        <a class="chip" class:an={filter.tag === t} href={link('tag', t)}>{t}</a>
-      {/each}
-      {#if filter.tag && !haeufigeTags.includes(filter.tag)}
-        <a class="chip an" href="#/zeitleiste">{filter.tag}</a>
-      {/if}
-    </div>
-  {/if}
-  <p class="leise">
-    {gefiltert.length} {gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}
-    {#if filter.kategorie || filter.tag}
-      · <a href="#/zeitleiste">alle zeigen</a>
+  <div class="leiste">
+    <p class="leise">
+      {gefiltert.length} {gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}
+    </p>
+    {#if kategorien.length || haeufigeTags.length}
+      <button onclick={() => (filterOffen = !filterOffen)} aria-expanded={filterOffen}>
+        <SlidersHorizontal size={18} /> Filtern
+      </button>
     {/if}
-  </p>
+  </div>
+  {#if filterOffen}
+    <section class="karte filter">
+      {#if kategorien.length}
+        <h2>Lebensabschnitt</h2>
+        <div class="chips">
+          {#each kategorien as k (k)}
+            <a class="chip kategorie" class:an={filter.kategorie === k} href={link('kategorie', k)}>{k}</a>
+          {/each}
+        </div>
+      {/if}
+      {#if haeufigeTags.length}
+        <h2>Schlagworte</h2>
+        <div class="chips">
+          {#each haeufigeTags as t (t)}
+            <a class="chip" class:an={filter.tag === t} href={link('tag', t)}>{t}</a>
+          {/each}
+        </div>
+      {/if}
+    </section>
+  {/if}
+  {#if filter.kategorie || filter.tag}
+    <p class="aktiv">
+      <a class="chip an" href="#/zeitleiste" aria-label="Filter {filter.kategorie ?? filter.tag} entfernen">
+        {filter.kategorie ?? filter.tag} <X size={16} />
+      </a>
+    </p>
+  {/if}
   {#each gruppen as [jahr, liste] (jahr)}
     <section class="jahr">
       <h2>{jahr}</h2>
       {#each liste as g (g.id)}
-        <a class="karte eintrag" class:mitbild={g.titelbild} href="#/geschichte/{g.id}">
-          {#if g.titelbild}<img class="titelbild" src={g.titelbild} alt="" loading="lazy" />{/if}
-          <span class="titel">{g.titel}</span>
-          <span class="leise klein">
-            {monat(g.passiert)}{monat(g.passiert) ? ' · ' : ''}{g.n_aufnahmen}
-            {g.n_aufnahmen === 1 ? 'Aufnahme' : 'Aufnahmen'}
-            {#if g.kategorie}· {g.kategorie}{/if}
+        <a class="karte eintrag" href="#/geschichte/{g.id}">
+          <span>
+            <span class="titel">{g.titel}</span>
+            <span class="leise klein">
+              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : ''].filter(Boolean).join(' · ')}
+            </span>
           </span>
-          {#if g.tags.length}
-            <span class="leise klein">{g.tags.map((t) => '#' + t).join('  ')}</span>
-          {/if}
+          {#if g.titelbild}<img src={g.titelbild} alt="" loading="lazy" />{/if}
         </a>
       {/each}
     </section>
@@ -98,42 +116,34 @@
 {/if}
 
 <style>
-  .eintrag.mitbild {
-    position: relative;
-    padding-left: 5.6rem;
-    min-height: 4.4rem;
-    justify-content: center;
+  .leiste {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
-  .titelbild {
-    position: absolute;
-    left: 0.6rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 4.2rem;
-    height: 4.2rem;
-    object-fit: cover;
-    border-radius: 8px;
+  .leiste p {
+    margin: 0;
   }
   .filter {
-    margin-bottom: 0.5rem;
+    margin-top: 0.8rem;
+  }
+  .filter h2 {
+    font-size: 1rem;
+    margin: 0 0 0.6rem;
+  }
+  .filter .chips + h2 {
+    margin-top: 1.2rem;
+  }
+  .aktiv {
+    margin: 0.8rem 0 0;
   }
   .jahr h2 {
-    font-size: 1.1rem;
-    color: var(--akzent);
-    margin: 1.5rem 0 0.5rem;
-    border-bottom: 1px solid var(--linie);
-    padding-bottom: 0.25rem;
+    font-size: 1.5rem;
+    margin: 1.8rem 0 0.6rem;
   }
-  .eintrag {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    text-decoration: none;
-    color: inherit;
-    margin-bottom: 0.5rem;
-    padding: 0.8rem 1rem;
-  }
-  .titel {
-    font-weight: 600;
+  .eintrag img {
+    width: 5.5rem;
+    height: 5.5rem;
+    margin: -0.2rem -0.4rem -0.2rem 0;
   }
 </style>

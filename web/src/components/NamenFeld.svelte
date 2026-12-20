@@ -1,5 +1,7 @@
 <script lang="ts">
   /** Namen als Chips eingeben, mit Vorschlägen aus schon bekannten Namen. */
+  import Plus from '@lucide/svelte/icons/plus'
+  import X from '@lucide/svelte/icons/x'
   type Props = { titel: string; werte: string[]; bekannt: string[]; platzhalter?: string }
   let { titel, werte = $bindable(), bekannt, platzhalter = '' }: Props = $props()
 
@@ -36,7 +38,7 @@
     <div class="chips">
       {#each werte as t (t)}
         <button type="button" class="chip an" onclick={() => (werte = werte.filter((x) => x !== t))} aria-label="{t} entfernen">
-          {t} ✕
+          {t} <X size={15} />
         </button>
       {/each}
     </div>
@@ -52,7 +54,7 @@
   {#if vorschlaege.length}
     <div class="chips">
       {#each vorschlaege as t (t)}
-        <button type="button" class="chip" onmousedown={(e) => e.preventDefault()} onclick={() => dazu(t)}>+ {t}</button>
+        <button type="button" class="chip" onmousedown={(e) => e.preventDefault()} onclick={() => dazu(t)}><Plus size={15} /> {t}</button>
       {/each}
     </div>
   {/if}

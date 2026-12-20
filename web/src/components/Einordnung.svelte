@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Plus from '@lucide/svelte/icons/plus'
+  import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
 
@@ -61,7 +63,7 @@
     <div class="chips">
       {#each tags as t (t)}
         <button type="button" class="chip an" onclick={() => (tags = tags.filter((x) => x !== t))} aria-label="{t} entfernen">
-          {t} ✕
+          {t} <X size={15} />
         </button>
       {/each}
     </div>
@@ -77,7 +79,7 @@
   {#if vorschlaege.length}
     <div class="chips">
       {#each vorschlaege as t (t)}
-        <button type="button" class="chip" onclick={() => dazu(t)}>+ {t}</button>
+        <button type="button" class="chip" onclick={() => dazu(t)}><Plus size={15} /> {t}</button>
       {/each}
     </div>
   {/if}

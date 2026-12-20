@@ -1,5 +1,8 @@
 <script lang="ts">
   /** Fotos einer Geschichte: Raster, Großansicht, Beschreibung, hinzufügen und entfernen. */
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import X from '@lucide/svelte/icons/x'
   import { api, datumText, type Geschichte } from '../lib/api'
   import { fotosHochladen } from '../lib/upload'
 
@@ -32,6 +35,10 @@
     if (e.key === 'Escape') offen = null
     else if (!schreibt && e.key === 'ArrowRight') blaettern(1)
     else if (!schreibt && e.key === 'ArrowLeft') blaettern(-1)
+  }
+
+  export function hinzufuegen() {
+    if (!laedt) eingabe.click()
   }
 
   async function dazu() {
@@ -91,14 +98,13 @@
 {#if fehler}<p class="fehler klein">{fehler}</p>{/if}
 
 <input bind:this={eingabe} type="file" accept="image/*,.heic,.heif" multiple onchange={dazu} hidden />
-<button class="fotoknopf" onclick={() => eingabe.click()} disabled={laedt}>📷 Fotos hinzufügen</button>
 
 {#if foto && offen !== null}
   <div class="gross" role="dialog" aria-modal="true" aria-label="Foto">
-    <button class="schliessen" aria-label="Schließen" onclick={() => (offen = null)}>✕</button>
+    <button class="schliessen" aria-label="Schließen" onclick={() => (offen = null)}><X size={22} /></button>
     {#if g.fotos.length > 1}
-      <button class="pfeil links" aria-label="Vorheriges Foto" onclick={() => blaettern(-1)}>‹</button>
-      <button class="pfeil rechts" aria-label="Nächstes Foto" onclick={() => blaettern(1)}>›</button>
+      <button class="pfeil links" aria-label="Vorheriges Foto" onclick={() => blaettern(-1)}><ChevronLeft size={26} /></button>
+      <button class="pfeil rechts" aria-label="Nächstes Foto" onclick={() => blaettern(1)}><ChevronRight size={26} /></button>
     {/if}
     <img src={foto.gross} alt={foto.beschreibung} />
     <div class="unten">
@@ -126,14 +132,15 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
     gap: 0.4rem;
-    margin: 1rem 0 0.5rem;
+    margin: 1rem 0;
   }
   .bild {
     padding: 0;
     border: none;
     aspect-ratio: 1;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 14px;
+    min-height: 0;
     background: var(--linie);
     cursor: zoom-in;
   }
@@ -143,23 +150,20 @@
     object-fit: cover;
     display: block;
   }
-  .fotoknopf {
-    margin: 0.5rem 0 1rem;
-  }
-  progress {
-    width: 100%;
-  }
   .gross {
     position: fixed;
     inset: 0;
     z-index: 50;
-    background: rgba(0, 0, 0, 0.92);
+    background: #0b0d18;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 1rem;
     color: #eee;
+  }
+  .unten .leise {
+    color: #c3c3c3;
   }
   .gross img {
     max-width: 100%;
@@ -172,11 +176,6 @@
     margin-top: 0.8rem;
   }
   .unten textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.6rem;
-    border-radius: 10px;
     background: #222;
     color: inherit;
     border: 1px solid #444;
@@ -194,14 +193,11 @@
     border-radius: 50%;
     width: 2.6rem;
     height: 2.6rem;
-    font-size: 1.4rem;
-    line-height: 1;
     padding: 0;
   }
   .schliessen {
     top: 0.8rem;
     right: 0.8rem;
-    font-size: 1rem;
   }
   .pfeil {
     top: 40%;

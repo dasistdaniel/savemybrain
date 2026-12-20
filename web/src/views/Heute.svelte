@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import Spieler from '../components/Spieler.svelte'
   import Einordnung from '../components/Einordnung.svelte'
   import FotoWahl from '../components/FotoWahl.svelte'
   import Rekorder from '../components/Rekorder.svelte'
@@ -128,7 +129,7 @@
   }
 
   async function wartendVerwerfen(w: Wartend) {
-    if (!confirm(`„${w.titel ?? 'Ergänzung'}" endgültig verwerfen?`)) return
+    if (!confirm(`„${w.titel ?? 'Ergänzung'}“ endgültig verwerfen?`)) return
     await ablage.loeschen(w.id)
     await wartendLaden()
   }
@@ -162,7 +163,7 @@
       <!-- svelte-ignore a11y_media_has_caption -->
       <video src={aufnahme.url} controls playsinline></video>
     {:else}
-      <audio src={aufnahme.url} controls></audio>
+      <Spieler src={aufnahme.url} dauer={aufnahme.dauer} />
     {/if}
     <label>
       Titel
@@ -172,7 +173,7 @@
       Wann ist das passiert?
       <Wann bind:wert={passiert} />
     </label>
-    <p class="leise klein">Ungefähr reicht. Ohne Jahr landet die Geschichte unter „ohne Datum".</p>
+    <p class="leise klein">Ungefähr reicht. Ohne Jahr landet die Geschichte unter „ohne Datum“.</p>
     {#if ohneFrage || !frage}
       <Einordnung bind:kategorie bind:tags />
     {:else}
@@ -186,15 +187,15 @@
     {#if fehler}<p class="fehler">{fehler}</p>{/if}
   </section>
 {:else}
-  <section class="karte frage">
+  <section class="buehne mit-knopf">
     {#if ohneFrage}
       <p class="abschnitt">Freie Geschichte</p>
       <h1>Was fällt dir gerade ein?</h1>
       <button class="link" onclick={() => (ohneFrage = false)}>Zurück zur Frage des Tages</button>
     {:else if frage}
-      <p class="abschnitt">Frage des Tages · {frage.abschnitt}</p>
+      <p class="abschnitt">{frage.abschnitt}</p>
       <h1>{frage.text}</h1>
-      <div class="knoepfe">
+      <div class="knoepfe wahl">
         <button class="link" onclick={andereFrage}>Andere Frage</button>
         <button class="link" onclick={() => (ohneFrage = true)}>Ohne Frage erzählen</button>
       </div>
@@ -204,23 +205,21 @@
     {/if}
   </section>
 
-  <section class="karte">
-    <Rekorder onfertig={fertig} />
-  </section>
+  <Rekorder onfertig={fertig} ueberlappt />
 
   {#if gesamt}
-    <p class="leise mitte klein">{gesamt - offen} von {gesamt} Fragen beantwortet</p>
+    <p class="leise mitte klein stand">{gesamt - offen} von {gesamt} Fragen beantwortet</p>
   {/if}
 
   {#if nachfragen.length}
-    <section class="karte">
+    <section>
       <h2>Nachfragen zu deinen Geschichten</h2>
       {#each auswahl as n (n.id)}
-        <div class="nachfrage">
-          <p class="leise klein">zu „{n.titel}"</p>
+        <div class="karte nachfrage">
+          <p class="leise klein">zu „{n.titel}“</p>
           <p class="text">{n.text}</p>
           <div class="knoepfe">
-            <a class="knopf" href="#/geschichte/{n.geschichte_id}?nachfrage={n.id}">Beantworten</a>
+            <a class="knopf haupt" href="#/geschichte/{n.geschichte_id}?nachfrage={n.id}">Beantworten</a>
             <button class="leise" onclick={() => nachfrageVerwerfen(n)}>Nicht fragen</button>
           </div>
         </div>
@@ -234,40 +233,23 @@
 {/if}
 
 <style>
-  .frage h1 {
-    font-size: 1.6rem;
-    line-height: 1.3;
-    margin: 0.3rem 0 0.8rem;
+  .wahl {
+    gap: 0.5rem 1.4rem;
   }
-  .abschnitt {
-    color: var(--akzent);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 0;
-  }
-  .nachfrage {
-    padding: 0.6rem 0;
-    border-top: 1px solid var(--linie);
+  .stand {
+    margin: 1.5rem 0 2rem;
   }
   .nachfrage p {
     margin: 0 0 0.3rem;
   }
   .nachfrage .text {
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-  }
-  .knopf {
-    display: inline-block;
-    padding: 0.6rem 1.1rem;
-    border-radius: 10px;
-    background: var(--akzent);
-    color: #fff;
-    font-weight: 600;
-    text-decoration: none;
+    font-family: var(--erzaehlschrift);
+    font-size: 1.15rem;
+    line-height: 1.4;
+    margin-bottom: 0.9rem;
   }
   .warnung {
-    border-left: 4px solid var(--gelb);
+    border: 2px solid var(--gelb);
   }
   .zeile {
     display: flex;
@@ -276,14 +258,5 @@
     gap: 0.5rem;
     flex-wrap: wrap;
     padding: 0.4rem 0;
-  }
-  video,
-  audio {
-    width: 100%;
-    border-radius: 12px;
-  }
-  progress {
-    width: 100%;
-    height: 12px;
   }
 </style>

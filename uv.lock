@@ -911,7 +911,7 @@ wheels = [
 
 [[package]]
 name = "savemybrain"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "savemybrain-server" },
@@ -940,7 +940,7 @@ dev = [
 
 [[package]]
 name = "savemybrain-server"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "server" }
 dependencies = [
     { name = "fastapi" },
@@ -959,7 +959,7 @@ requires-dist = [
 
 [[package]]
 name = "savemybrain-shared"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "shared" }
 dependencies = [
     { name = "pyyaml" },
@@ -970,7 +970,7 @@ requires-dist = [{ name = "pyyaml", specifier = ">=6" }]
 
 [[package]]
 name = "savemybrain-worker"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "worker" }
 dependencies = [
     { name = "httpx" },

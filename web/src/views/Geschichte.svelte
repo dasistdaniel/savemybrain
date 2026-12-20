@@ -12,11 +12,12 @@
   import Einordnung from '../components/Einordnung.svelte'
   import Fotos from '../components/Fotos.svelte'
   import Einladen from '../components/Einladen.svelte'
+  import FreigabeWahl from '../components/FreigabeWahl.svelte'
   import NamenFeld from '../components/NamenFeld.svelte'
   import Rekorder from '../components/Rekorder.svelte'
   import Spieler from '../components/Spieler.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, datumText, eintragLink, wannText, type Geschichte } from '../lib/api'
+  import { api, datumText, eintragLink, namenText, wannText, type Geschichte, type Zugang } from '../lib/api'
   import { sichern } from '../lib/upload'
   import { gehe, zustand } from '../lib/zustand.svelte'
 
@@ -120,9 +121,27 @@
     }
   }
 
-  async function freigeben(freigabe: 'familie' | 'privat') {
+  let zugaenge = $state<Zugang[]>([])
+  let freigeben = $state(false)
+  let freigabe = $state('privat')
+  let fuer = $state<number[]>([])
+
+  async function startFreigeben() {
+    if (!g) return
     try {
-      g = await api.aendern(id, { freigabe })
+      zugaenge = await api.zugaenge()
+      freigabe = g.freigabe
+      fuer = g.fuer.map((z) => z.id)
+      freigeben = true
+    } catch (e) {
+      fehler = (e as Error).message
+    }
+  }
+
+  async function speichernFreigabe() {
+    try {
+      g = await api.aendern(id, { freigabe, fuer: $state.snapshot(fuer) })
+      freigeben = false
     } catch (e) {
       fehler = (e as Error).message
     }
@@ -267,15 +286,26 @@
   {/if}
 
   {#if !bearbeiten}
-    <p class="sichtbar klein">
-      {#if g.freigabe === 'familie'}
-        <Users size={16} /> Deine Familie kann das sehen.
-        <button class="link" onclick={() => freigeben('privat')}>Nicht mehr zeigen</button>
-      {:else}
-        <Lock size={16} /> Nur du siehst das.
-        <button class="link" onclick={() => freigeben('familie')}>Für die Familie freigeben</button>
-      {/if}
-    </p>
+    {#if freigeben}
+      <section class="karte">
+        <FreigabeWahl {zugaenge} bind:freigabe bind:fuer />
+        <div class="knoepfe">
+          <button class="haupt" onclick={speichernFreigabe} disabled={freigabe === 'personen' && !fuer.length}>Speichern</button>
+          <button class="leise" onclick={() => (freigeben = false)}>Abbrechen</button>
+        </div>
+      </section>
+    {:else}
+      <p class="sichtbar klein">
+        {#if g.freigabe === 'familie'}
+          <Users size={16} /> Alle aus der Familie können das sehen.
+        {:else if g.fuer.length}
+          <Users size={16} /> Außer dir {g.fuer.length > 1 ? 'können' : 'kann'} nur {namenText(g.fuer.map((z) => z.name))} das sehen.
+        {:else}
+          <Lock size={16} /> Nur du siehst das.
+        {/if}
+        <button class="link" onclick={startFreigeben}>Ändern</button>
+      </p>
+    {/if}
   {/if}
 
   {#if speichert}

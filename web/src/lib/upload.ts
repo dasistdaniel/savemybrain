@@ -64,6 +64,7 @@ export async function sichern(w: Wartend, fortschritt: (anteil: number) => void)
           kategorie: w.kategorie ?? null,
           tags: w.tags ?? [],
           freigabe: w.freigabe ?? 'privat',
+          fuer: w.fuer ?? [],
           familienfrage: w.familienfrage ?? null
         })
   }

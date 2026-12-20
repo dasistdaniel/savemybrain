@@ -1,7 +1,7 @@
 """Lesezugang für die Familie: ein Link pro Person, auf Wunsch mit PIN.
 
-Wer sich damit anmeldet, kann Geschichten mit `freigabe: familie` ansehen und Fragen stellen,
-sonst nichts. Die Sitzung hat ein eigenes Cookie und gilt nur für die Adressen unter /api/familie/.
+Wer sich damit anmeldet, kann freigegebene Geschichten ansehen und Fragen stellen, sonst nichts.
+Freigegeben ist eine Geschichte für alle (`freigabe: familie`) oder für einzelne (`freigabe: personen`). Die Sitzung hat ein eigenes Cookie und gilt nur für die Adressen unter /api/familie/.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from smb_shared import StoryFile
-from smb_shared.archive import fotos_von, tags_aufraeumen
+from smb_shared.archive import fotos_von, freigegeben_fuer, tags_aufraeumen
 from smb_shared.verzeichnis import namen_liste
 
 from . import auth, fotos, suche
@@ -28,7 +28,11 @@ from .db import DB
 from .konto import Konto
 
 COOKIE = "smb_familie"
-FREI = "familie"
+# Was ein Zugang sehen darf; erwartet die Geschichte als g und die Kennung des Zugangs
+FREI_SQL = (
+    "(g.freigabe='familie' OR (g.freigabe='personen' "
+    "AND EXISTS (SELECT 1 FROM json_each(g.freigegeben_fuer) WHERE value=?)))"
+)
 # Danach ist der Zugang zu, bis der Erzähler eine neue PIN vergibt. Bremst auch Raten über Wochen
 MAX_FALSCHE_PIN = 10
 MAX_FRAGEN_AM_TAG = 20
@@ -66,6 +70,34 @@ def pin_hash(pin: str) -> str:
     if len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210":
         raise HTTPException(422, "Diese PIN ist zu leicht zu erraten.")
     return auth.hash_passwort(pin)
+
+
+def kennung(token: str) -> str:
+    """Steht in der Geschichte neben dem Namen. Anders als die laufende Nummer passt sie auch nach einem
+    Neuaufbau der Datenbank nie auf jemand anderen, und der Link lässt sich daraus nicht ablesen."""
+    return auth.token_hash(token)[:16]
+
+
+def _zugaenge(db: DB, user: str) -> list:
+    return db.all("SELECT id, name, token FROM familienzugaenge WHERE user=? AND entfernt=0 ORDER BY name COLLATE NOCASE, id", user)
+
+
+def freigabe_lesen(db: DB, user: str) -> Callable[[str | None, list[str]], dict]:
+    """Macht aus Freigabe und Kennungen die Angaben für die Oberfläche. Entfernte Zugänge fallen weg."""
+    alle = [(kennung(z["token"]), {"id": z["id"], "name": z["name"]}) for z in _zugaenge(db, user)]
+
+    def lesen(freigabe: str | None, kennungen: list[str]) -> dict:
+        fuer = [z for k, z in alle if k in kennungen] if freigabe == "personen" else []
+        if freigabe == "personen" and not fuer:
+            freigabe = "privat"
+        return {"freigabe": freigabe or "privat", "fuer": fuer}
+
+    return lesen
+
+
+def freigabe_eintraege(db: DB, user: str, ids: list[int]) -> list[dict]:
+    """Was dafür in der Geschichte steht. Unbekannte und entfernte Zugänge fehlen."""
+    return [{"name": z["name"], "zugang": kennung(z["token"])} for z in _zugaenge(db, user) if z["id"] in ids]
 
 
 @dataclass
@@ -141,13 +173,15 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
             return [
                 dict(f)
                 for f in db.all(
-                    "SELECT id, name, text, erstellt FROM familienfragen WHERE user=? AND status=? ORDER BY erstellt, id",
+                    # zugang_id fehlt, wenn es den Zugang nicht mehr gibt
+                    "SELECT f.id, f.name, f.text, f.erstellt, z.id AS zugang_id FROM familienfragen f "
+                    "LEFT JOIN familienzugaenge z ON z.id=f.zugang_id AND z.entfernt=0 "
+                    "WHERE f.user=? AND f.status=? ORDER BY f.erstellt, f.id",
                     user, status,
                 )
             ]
 
-        aktiv = db.one("SELECT count(*) n FROM familienzugaenge WHERE user=? AND entfernt=0", user)["n"] > 0
-        return {"aktiv": aktiv, "offen": liste("offen"), "weggelegt": liste("weggelegt")}
+        return {"offen": liste("offen"), "weggelegt": liste("weggelegt")}
 
     def umstellen(fid: int, user: str, von: str, nach: str) -> dict:
         if not db.run(
@@ -223,10 +257,10 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
 
     # --- Für die Familie: lesen ---------------------------------------------------
 
-    def finde_frei(gid: str, user: str) -> tuple[Path, StoryFile]:
-        """Nur freigegebene Geschichten. Private sehen aus wie nicht vorhandene."""
-        ordner, sf = h.finde(gid, user)
-        if sf.meta.get("freigabe") != FREI:
+    def finde_frei(gid: str, z) -> tuple[Path, StoryFile]:
+        """Nur für diesen Zugang freigegebene Geschichten. Andere sehen aus wie nicht vorhandene."""
+        ordner, sf = h.finde(gid, z["user"])
+        if sf.meta.get("freigabe") != "familie" and kennung(z["token"]) not in freigegeben_fuer(sf.meta):
             raise HTTPException(404, "Geschichte nicht gefunden")
         return ordner, sf
 
@@ -245,9 +279,9 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
                 "titelbild": bild(g["id"], g["titelbild"]),
             }
             for g in db.all(
-                "SELECT id, titel, passiert, kategorie, titelbild FROM geschichten WHERE user=? AND freigabe=? "
+                f"SELECT id, titel, passiert, kategorie, titelbild FROM geschichten g WHERE user=? AND {FREI_SQL} "
                 "ORDER BY passiert IS NULL, passiert, erstellt",
-                z["user"], FREI,
+                z["user"], kennung(z["token"]),
             )
         ]
 
@@ -255,14 +289,16 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
     def familie_suche(daten: Suchanfrage, z=Depends(zugang_von)):
         gesucht = suche.woerter(daten.text)
         raus = {}
-        for g in db.all("SELECT id, suchfelder FROM geschichten WHERE user=? AND freigabe=?", z["user"], FREI):
+        for g in db.all(
+            f"SELECT id, suchfelder FROM geschichten g WHERE user=? AND {FREI_SQL}", z["user"], kennung(z["token"])
+        ):
             if t := suche.treffer(json.loads(g["suchfelder"]), gesucht):
                 raus[g["id"]] = t
         return raus
 
     @r.get("/api/familie/geschichten/{gid}")
     def familie_geschichte(gid: str, z=Depends(zugang_von)):
-        ordner, sf = finde_frei(gid, z["user"])
+        ordner, sf = finde_frei(gid, z)
         m = sf.meta
         basis = f"/api/familie/geschichten/{gid}"
         aufnahmen = []
@@ -309,7 +345,7 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
 
     @r.get("/api/familie/geschichten/{gid}/dateien/{datei}")
     def familie_datei(gid: str, datei: str, z=Depends(zugang_von)):
-        ordner, sf = finde_frei(gid, z["user"])
+        ordner, sf = finde_frei(gid, z)
         if datei in {f["datei"] for f in fotos_von(sf)}:
             raise HTTPException(404, "Datei nicht gefunden")
         pfad = h.datei_in(ordner, sf, datei)
@@ -320,7 +356,7 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
 
     @r.get("/api/familie/geschichten/{gid}/vorschau/{datei}")
     def familie_foto(gid: str, datei: str, g: int = 400, z=Depends(zugang_von)):
-        ordner, sf = finde_frei(gid, z["user"])
+        ordner, sf = finde_frei(gid, z)
         if g not in fotos.GROESSEN or datei not in {f["datei"] for f in fotos_von(sf)}:
             raise HTTPException(404, "Foto nicht gefunden")
         original = h.datei_in(ordner, sf, datei)
@@ -339,9 +375,9 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
             dict(f)
             for f in db.all(
                 "SELECT f.id, f.text, f.erstellt, g.id AS geschichte_id, g.titel FROM familienfragen f "
-                "LEFT JOIN geschichten g ON g.id=f.geschichte_id AND g.user=f.user AND g.freigabe=? "
+                f"LEFT JOIN geschichten g ON g.id=f.geschichte_id AND g.user=f.user AND {FREI_SQL} "
                 "WHERE f.zugang_id=? ORDER BY f.erstellt DESC, f.id DESC",
-                FREI, z["id"],
+                kennung(z["token"]), z["id"],
             )
         ]
 

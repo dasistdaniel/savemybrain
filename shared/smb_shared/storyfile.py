@@ -43,6 +43,7 @@ FELDER = [
     "kategorie",
     "tags",
     "freigabe",
+    "freigegeben_fuer",
     "erstellt",
     "archiviert",
     "ki_tags",

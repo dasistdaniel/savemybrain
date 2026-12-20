@@ -2,7 +2,7 @@
   /** Lesezugänge für die Familie, Freigaben und weggelegte Fragen. */
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import { onMount } from 'svelte'
-  import { api, datumText, familienLink, type Familienfrage, type GeschichteKurz, type Zugang } from '../../lib/api'
+  import { api, datumText, familienLink, namenText, type Familienfrage, type GeschichteKurz, type Zugang } from '../../lib/api'
 
   let zugaenge = $state<Zugang[] | null>(null)
   let geschichten = $state<GeschichteKurz[]>([])
@@ -20,7 +20,13 @@
   // Nur hier und nur jetzt zu sehen: gespeichert ist die PIN nicht
   let gezeigt = $state<{ id: number; pin: string } | null>(null)
 
-  const frei = $derived(geschichten.filter((g) => g.freigabe === 'familie').length)
+  // Für wen gerade angehakt wird: null = alle
+  let blick = $state<Zugang | null>(null)
+  const frei = $derived(geschichten.filter(sichtbar).length)
+
+  function sichtbar(g: GeschichteKurz) {
+    return g.freigabe === 'familie' || (blick !== null && g.fuer.some((z) => z.id === blick?.id))
+  }
 
   onMount(async () => {
     try {
@@ -79,6 +85,8 @@
     tun(async () => {
       await api.zugangEntfernen(z.id)
       zugaenge = (zugaenge ?? []).filter((x) => x.id !== z.id)
+      blick = null
+      geschichten = await api.geschichten()
     })
   }
 
@@ -107,17 +115,29 @@
   }
 
   function umschalten(g: GeschichteKurz) {
-    const freigabe = g.freigabe === 'familie' ? 'privat' : 'familie'
+    const an = !sichtbar(g)
+    let fuer: number[] = []
+    if (blick) {
+      const id = blick.id
+      // Einer Person etwas nehmen, das alle sehen: die anderen behalten es
+      const bisher = (g.freigabe === 'familie' ? (zugaenge ?? []) : g.fuer).map((z) => z.id)
+      fuer = an ? [...bisher, id] : bisher.filter((x) => x !== id)
+    }
+    const freigabe = fuer.length ? 'personen' : an ? 'familie' : 'privat'
     return tun(async () => {
-      await api.aendern(g.id, { freigabe })
-      geschichten = geschichten.map((x) => (x.id === g.id ? { ...x, freigabe } : x))
+      const neu = await api.aendern(g.id, { freigabe, fuer })
+      geschichten = geschichten.map((x) => (x.id === g.id ? { ...x, freigabe: neu.freigabe, fuer: neu.fuer } : x))
     })
   }
 
-  async function alle(freigabe: 'familie' | 'privat') {
-    const rest = geschichten.filter((g) => g.freigabe !== freigabe)
-    if (freigabe === 'familie' && !confirm(`${rest.length} Geschichten für die Familie freigeben?`)) return
-    for (const g of rest) await umschalten(g)
+  async function alle(an: boolean) {
+    const rest = geschichten.filter((g) => sichtbar(g) !== an)
+    const wer = blick ? blick.name : 'die ganze Familie'
+    if (an && !confirm(`${rest.length} ${rest.length === 1 ? 'Geschichte' : 'Geschichten'} für ${wer} freigeben?`)) return
+    for (const g of rest) {
+      await umschalten(g)
+      if (fehler) return
+    }
   }
 
   function vorlegen(f: Familienfrage) {
@@ -201,21 +221,33 @@
 
   <section class="karte">
     <h2>Was ist sichtbar?</h2>
+    {#if zugaenge.length}
+      <div class="chips" role="group" aria-label="Für wen?">
+        <button class="chip" class:an={!blick} aria-pressed={!blick} onclick={() => (blick = null)}>Für alle</button>
+        {#each zugaenge as z (z.id)}
+          <button class="chip" class:an={blick?.id === z.id} aria-pressed={blick?.id === z.id} onclick={() => (blick = z)}>{z.name}</button>
+        {/each}
+      </div>
+    {/if}
     <p class="leise klein">
-      {frei} von {geschichten.length} Geschichten sind freigegeben. Alle mit einem Zugang sehen dieselben.
+      {#if blick}
+        {blick.name} sieht {frei} von {geschichten.length} Geschichten.
+      {:else}
+        {frei} von {geschichten.length} Geschichten sehen alle, auch wer später dazukommt.
+      {/if}
     </p>
     {#each geschichten as g (g.id)}
       <label class="haken">
-        <input type="checkbox" checked={g.freigabe === 'familie'} disabled={laeuft} onchange={() => umschalten(g)} />
-        <span>{g.titel} <span class="leise klein">{g.passiert?.slice(0, 4) ?? ''}</span></span>
+        <input type="checkbox" checked={sichtbar(g)} disabled={laeuft} onchange={() => umschalten(g)} />
+        <span>{g.titel} <span class="leise klein">{[g.passiert?.slice(0, 4), blick ? (g.freigabe === 'familie' ? 'für alle' : '') : g.fuer.length ? `nur ${namenText(g.fuer.map((z) => z.name))}` : ''].filter(Boolean).join(' · ')}</span></span>
       </label>
     {:else}
       <p>Noch keine Geschichten.</p>
     {/each}
     {#if geschichten.length > 1}
       <div class="knoepfe">
-        {#if frei < geschichten.length}<button onclick={() => alle('familie')} disabled={laeuft}>Alle freigeben</button>{/if}
-        {#if frei}<button class="leise" onclick={() => alle('privat')} disabled={laeuft}>Keine zeigen</button>{/if}
+        {#if frei < geschichten.length}<button onclick={() => alle(true)} disabled={laeuft}>Alle freigeben</button>{/if}
+        {#if frei}<button class="leise" onclick={() => alle(false)} disabled={laeuft}>Keine freigeben</button>{/if}
       </div>
     {/if}
   </section>

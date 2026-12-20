@@ -31,6 +31,7 @@ from smb_shared.archive import (
     PAPIERKORB,
     frei_ab,
     fotos_von,
+    freigegeben_fuer,
     namen_aufraeumen,
     nur_zuhause,
     tags_aufraeumen,
@@ -95,6 +96,8 @@ class NeueGeschichte(BaseModel):
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
     freigabe: str = "privat"
+    # Zugänge aus der Familie, nur bei freigabe "personen"
+    fuer: list[int] = Field(default_factory=list, max_length=200)
     # Antwort auf eine Frage aus der Familie
     familienfrage: int | None = None
 
@@ -156,6 +159,7 @@ class Aenderung(BaseModel):
     orte: list[str] | None = None
     personen: list[str] | None = None
     freigabe: str | None = None
+    fuer: list[int] = Field(default_factory=list, max_length=200)
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] | None = Field(default=None, max_length=50)
     # an kein fremdes Sprachmodell schicken
@@ -189,7 +193,7 @@ class Fehler(BaseModel):
     fehler: str = ""
 
 
-FREIGABEN = {"privat", "familie", "nach-meinem-tod"}
+FREIGABEN = {"privat", "familie", "personen", "nach-meinem-tod"}
 
 
 def create_app(s: Settings) -> FastAPI:
@@ -781,7 +785,7 @@ def create_app(s: Settings) -> FastAPI:
             "gefragt_von": m.get("gefragt_von"),
             "kategorie": m.get("kategorie") or None,
             "tags": tags_aufraeumen(m.get("tags")),
-            "freigabe": m.get("freigabe") or "privat",
+            **familie.freigabe_lesen(db, user)(m.get("freigabe"), freigegeben_fuer(m)),
             "erstellt": m.get("erstellt"),
             "pfad": archiv.rel(ordner),
             "aufnahmen": aufnahmen,
@@ -815,12 +819,14 @@ def create_app(s: Settings) -> FastAPI:
     @app.get("/api/geschichten")
     def liste(user: str = Depends(aktueller_user)):
         rows = db.all(
-            "SELECT id, titel, passiert, frage, kategorie, tags, titelbild, freigabe, erstellt, n_aufnahmen "
+            "SELECT id, titel, passiert, frage, kategorie, tags, titelbild, freigabe, freigegeben_fuer, erstellt, n_aufnahmen "
             "FROM geschichten WHERE user=? ORDER BY passiert IS NULL, passiert, erstellt",
             user,
         )
+        sichtbar = familie.freigabe_lesen(db, user)
         return [
-            dict(r)
+            {k: r[k] for k in r.keys() if k != "freigegeben_fuer"}
+            | sichtbar(r["freigabe"], json.loads(r["freigegeben_fuer"]))
             | {
                 "tags": json.loads(r["tags"] or "[]"),
                 "titelbild": f"/api/geschichten/{r['id']}/vorschau/{r['titelbild']}?g=400" if r["titelbild"] else None,
@@ -842,11 +848,14 @@ def create_app(s: Settings) -> FastAPI:
         if kategorie is None and daten.frage:
             # Antwort auf eine Frage: Kategorie ist deren Lebensabschnitt
             kategorie = next((f.abschnitt for f in fragen_von(user) if f.text == daten.frage.strip()), None)
+        # Gibt es die Zugänge nicht mehr, bleibt die Geschichte privat
+        fuer = familie.freigabe_eintraege(db, user, daten.fuer) if daten.freigabe == "personen" else []
+        freigabe = "privat" if daten.freigabe == "personen" and not fuer else daten.freigabe
         quelle, mime = upload_uebernehmen(daten.upload_id, user)
         try:
             ordner = archiv.create_story(
-                user, daten.titel, daten.passiert, daten.frage, freigabe=daten.freigabe, kategorie=kategorie,
-                tags=daten.tags, gefragt_von=gefragt["name"] if gefragt else None,
+                user, daten.titel, daten.passiert, daten.frage, freigabe=freigabe, kategorie=kategorie,
+                tags=daten.tags, gefragt_von=gefragt["name"] if gefragt else None, freigegeben_fuer=fuer,
             )
         except ValueError as e:
             raise HTTPException(422, str(e))
@@ -866,6 +875,11 @@ def create_app(s: Settings) -> FastAPI:
         felder = daten.model_dump(exclude_unset=True)
         if "freigabe" in felder and felder["freigabe"] not in FREIGABEN:
             raise HTTPException(422, "Unbekannte Freigabe")
+        fuer = felder.pop("fuer", [])
+        if felder.get("freigabe") == "personen":
+            felder["freigegeben_fuer"] = familie.freigabe_eintraege(db, user, fuer)
+            if not felder["freigegeben_fuer"]:
+                raise HTTPException(422, "Bitte mindestens eine Person auswählen.")
         if "kategorie" in felder:
             felder["kategorie"] = pruefe_kategorie(felder["kategorie"], user)
         with archiv.lock:

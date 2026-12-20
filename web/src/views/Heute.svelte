@@ -2,10 +2,11 @@
   import { onMount } from 'svelte'
   import Spieler from '../components/Spieler.svelte'
   import Einordnung from '../components/Einordnung.svelte'
+  import FreigabeWahl from '../components/FreigabeWahl.svelte'
   import FotoWahl from '../components/FotoWahl.svelte'
   import Rekorder from '../components/Rekorder.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, type Familienfrage, type Familienfragen, type Frage } from '../lib/api'
+  import { api, type Familienfrage, type Familienfragen, type Frage, type Zugang } from '../lib/api'
   import { ablage, type Wartend } from '../lib/ablage'
   import { sichern } from '../lib/upload'
   import { gehe, zustand } from '../lib/zustand.svelte'
@@ -18,7 +19,9 @@
   let familie = $state<Familienfragen | null>(null)
   // Gewählte Frage aus der Familie; geht der Frage des Tages vor
   let gefragt = $state<Familienfrage | null>(null)
-  let fuerFamilie = $state(false)
+  let zugaenge = $state<Zugang[]>([])
+  let freigabe = $state('privat')
+  let fuer = $state<number[]>([])
   const jetzt = $derived(gefragt?.text ?? (ohneFrage ? null : (frage?.text ?? null)))
 
   let aufnahme = $state<{ blob: Blob; mime: string; dauer: number; url: string } | null>(null)
@@ -47,6 +50,7 @@
     frageLaden()
     wartendLaden()
     api.familienfragen().then((f) => (familie = f), () => {})
+    api.zugaenge().then((z) => (zugaenge = z), () => {})
   })
 
   function familieBeantworten(f: Familienfrage) {
@@ -74,8 +78,9 @@
     kategorie = null
     tags = []
     fotos = []
-    // Wer gefragt hat, wartet auf die Antwort
-    fuerFamilie = gefragt !== null
+    // Wer gefragt hat, wartet auf die Antwort. Ob sie auch die anderen sehen, ist eine eigene Entscheidung
+    fuer = gefragt?.zugang_id ? [gefragt.zugang_id] : []
+    freigabe = fuer.length ? 'personen' : 'privat'
   }
 
   function verwerfen() {
@@ -99,7 +104,8 @@
       // Mit Frage kommt die Kategorie vom Server (Lebensabschnitt der Frage)
       kategorie: f && !gefragt ? null : kategorie,
       tags: $state.snapshot(tags),
-      freigabe: fuerFamilie ? 'familie' : 'privat',
+      freigabe,
+      fuer: $state.snapshot(fuer),
       familienfrage: gefragt?.id ?? null,
       fotos: [...fotos]
     }
@@ -177,14 +183,9 @@
       <p class="leise klein">Kategorie: {frage.abschnitt}. Tags vergibt der PC nach dem Abschreiben, ändern kannst du sie in der Geschichte.</p>
     {/if}
     <FotoWahl bind:fotos />
-    {#if familie?.aktiv || gefragt}
-      <label class="haken">
-        <input type="checkbox" bind:checked={fuerFamilie} />
-        <span>Deine Familie darf diese Geschichte sehen{gefragt ? `, auch ${gefragt.name}` : ''}</span>
-      </label>
-    {/if}
+    {#if zugaenge.length}<FreigabeWahl {zugaenge} bind:freigabe bind:fuer />{/if}
     <div class="knoepfe">
-      <button class="haupt" onclick={speichern}>Speichern</button>
+      <button class="haupt" onclick={speichern} disabled={freigabe === 'personen' && !fuer.length}>Speichern</button>
       <button class="leise" onclick={verwerfen}>Verwerfen</button>
     </div>
     {#if fehler}<p class="fehler">{fehler}</p>{/if}

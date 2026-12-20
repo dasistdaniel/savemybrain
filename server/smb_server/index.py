@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from smb_shared import Archive, StoryFile
-from smb_shared.archive import GESCHICHTE, fotos_von, tags_aufraeumen
+from smb_shared.archive import GESCHICHTE, fotos_von, freigegeben_fuer, tags_aufraeumen
 from smb_shared.verzeichnis import namen_liste
 
 from . import suche
@@ -23,11 +23,12 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
         c.execute("BEGIN")
         c.execute(
             """INSERT INTO geschichten (id, user, pfad, titel, passiert, frage, kategorie, tags,
-                 titelbild, personen, orte, freigabe, erstellt, n_aufnahmen, suchfelder, mtime)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                 titelbild, personen, orte, freigabe, freigegeben_fuer, erstellt, n_aufnahmen, suchfelder, mtime)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(id) DO UPDATE SET user=excluded.user, pfad=excluded.pfad, titel=excluded.titel,
                  passiert=excluded.passiert, frage=excluded.frage, kategorie=excluded.kategorie, tags=excluded.tags,
-                 titelbild=excluded.titelbild, personen=excluded.personen, orte=excluded.orte, freigabe=excluded.freigabe, erstellt=excluded.erstellt, n_aufnahmen=excluded.n_aufnahmen,
+                 titelbild=excluded.titelbild, personen=excluded.personen, orte=excluded.orte, freigabe=excluded.freigabe,
+                 freigegeben_fuer=excluded.freigegeben_fuer, erstellt=excluded.erstellt, n_aufnahmen=excluded.n_aufnahmen,
                  suchfelder=excluded.suchfelder,
                  mtime=excluded.mtime""",
             (
@@ -43,6 +44,7 @@ def index_story(db: DB, archiv: Archive, user: str, ordner: Path, sf: StoryFile 
                 json.dumps(namen_liste(m.get("personen")), ensure_ascii=False),
                 json.dumps(namen_liste(m.get("orte")), ensure_ascii=False),
                 m.get("freigabe") or "privat",
+                json.dumps(freigegeben_fuer(m)),
                 m.get("erstellt"),
                 len(aufnahmen),
                 json.dumps(suche.felder(sf), ensure_ascii=False),

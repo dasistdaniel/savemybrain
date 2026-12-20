@@ -2,7 +2,7 @@
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
-  import { api, MONATE, type GeschichteKurz, type Treffer } from '../lib/api'
+  import { api, MONATE, namenText, type GeschichteKurz, type Treffer } from '../lib/api'
   import { zustand } from '../lib/zustand.svelte'
 
   let filterOffen = $state(false)
@@ -141,7 +141,7 @@
           <span>
             <span class="titel">{g.titel}</span>
             <span class="leise klein">
-              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', g.freigabe === 'familie' ? 'für die Familie' : ''].filter(Boolean).join(' · ')}
+              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', g.freigabe === 'familie' ? 'für die Familie' : g.fuer.length ? `für ${namenText(g.fuer.map((z) => z.name))}` : ''].filter(Boolean).join(' · ')}
             </span>
             {#if treffer?.[g.id] && treffer[g.id].feld !== 'Titel'}
               {@const t = treffer[g.id]}

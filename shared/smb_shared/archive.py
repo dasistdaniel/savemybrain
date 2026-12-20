@@ -130,6 +130,14 @@ ARCHIVIERT = "archiviert"
 FRIST_TAGE = 30
 
 
+def freigegeben_fuer(meta: dict) -> list[str]:
+    """Kennungen der Zugänge, für die eine Geschichte mit `freigabe: personen` sichtbar ist."""
+    liste = meta.get("freigegeben_fuer")
+    if meta.get("freigabe") != "personen" or not isinstance(liste, list):
+        return []
+    return [str(e["zugang"]) for e in liste if isinstance(e, dict) and e.get("zugang")]
+
+
 def fotos_von(sf: StoryFile) -> list[dict]:
     liste = sf.meta.get("fotos")
     if not isinstance(liste, list):
@@ -246,6 +254,7 @@ class Archive:
         kategorie: str | None = None,
         tags: list[str] | None = None,
         gefragt_von: str | None = None,
+        freigegeben_fuer: list[dict] | None = None,
     ) -> Path:
         titel = (titel or "").strip() or "Ohne Titel"
         passiert = pruefe_passiert(passiert)
@@ -264,6 +273,7 @@ class Archive:
                     "kategorie": (kategorie or "").strip() or None,
                     "tags": tags_aufraeumen(tags or []),
                     "freigabe": freigabe,
+                    **({"freigegeben_fuer": freigegeben_fuer} if freigegeben_fuer else {}),
                     "erstellt": dt.date.today().isoformat(),
                     "aufnahmen": [],
                 },
@@ -413,6 +423,9 @@ class Archive:
                     sf.meta[k] = neu
             if "freigabe" in felder and felder["freigabe"]:
                 sf.meta["freigabe"] = felder["freigabe"]
+                sf.meta.pop("freigegeben_fuer", None)
+                if felder.get("freigegeben_fuer"):
+                    sf.meta["freigegeben_fuer"] = felder["freigegeben_fuer"]
             if "kategorie" in felder:
                 sf.meta["kategorie"] = (felder["kategorie"] or "").strip() or None
             if "tags" in felder and felder["tags"] is not None:

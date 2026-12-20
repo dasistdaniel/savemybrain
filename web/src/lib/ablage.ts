@@ -17,6 +17,8 @@ export type Wartend = {
   kategorie?: string | null
   tags?: string[]
   freigabe?: string
+  /** Zugänge, bei freigabe 'personen' */
+  fuer?: number[]
   /** Antwort auf eine Frage aus der Familie */
   familienfrage?: number | null
   /** … oder Ergänzung zu einer bestehenden */

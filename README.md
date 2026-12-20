@@ -97,7 +97,7 @@ Nach mehreren falschen Passwörtern sperrt die App die Anmeldung für eine Weile
 
 Unter Einstellungen → Familie bekommt jede Person einen eigenen Link, auf Wunsch mit PIN. Damit kann sie
 freigegebene Geschichten lesen und anhören und Fragen stellen, sonst nichts. Alle Geschichten sind
-privat, bis du sie freigibst. Nach 10 falschen PINs sperrt sich der Zugang, bis du eine neue
+privat, bis du sie freigibst: für alle oder nur für einzelne Personen. Nach 10 falschen PINs sperrt sich der Zugang, bis du eine neue
 vergibst. Fotos sieht die Familie verkleinert und ohne eingebetteten Aufnahmeort.
 
 Löschen verschiebt eine Geschichte erst ins Archiv (Einstellungen → Archiv). Endgültig löschen

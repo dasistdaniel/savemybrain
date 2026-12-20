@@ -76,7 +76,7 @@ Then set `SMB_COOKIE_SECURE=1`.
 
 Under Einstellungen → Familie every person gets their own link, optionally with a PIN. With it they can read and
 listen to the stories you released and send you questions, nothing else. Stories are private until
-you release them. After 10 wrong PINs the access locks until you set a new one. Photos are shown
+you release them, to everyone or to selected people. After 10 wrong PINs the access locks until you set a new one. Photos are shown
 scaled down, without embedded location.
 
 Deleting a story moves it to an archive first (Einstellungen → Archiv). It can be deleted for good

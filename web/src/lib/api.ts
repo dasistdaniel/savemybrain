@@ -37,8 +37,16 @@ export function einladungsLink(token: string) {
 
 /** Lesezugang einer Person aus der Familie. pin: ob eine nötig ist */
 export type Zugang = { id: number; name: string; token: string; erstellt: number; zuletzt: number | null; pin: boolean; gesperrt: boolean }
-export type Familienfrage = { id: number; name: string; text: string; erstellt: number }
-export type Familienfragen = { aktiv: boolean; offen: Familienfrage[]; weggelegt: Familienfrage[] }
+/** zugang_id fehlt, wenn es den Zugang nicht mehr gibt */
+export type Familienfrage = { id: number; name: string; text: string; erstellt: number; zugang_id: number | null }
+export type Familienfragen = { offen: Familienfrage[]; weggelegt: Familienfrage[] }
+
+/** Wer eine Geschichte sehen darf: 'privat', 'familie' (alle) oder 'personen' (nur die in fuer) */
+export type Freigabe = { freigabe: string; fuer: { id: number; name: string }[] }
+
+export function namenText(namen: string[]) {
+  return namen.length < 2 ? (namen[0] ?? '') : `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`
+}
 
 /** Was die Familie sieht, siehe familie.py */
 export type FamilieListe = { id: string; titel: string; passiert: string | null; kategorie: string | null; titelbild: string | null }
@@ -97,7 +105,7 @@ export type Foto = {
   gross: string
 }
 
-export type Geschichte = {
+export type Geschichte = Freigabe & {
   id: string
   titel: string
   passiert: string | null
@@ -108,7 +116,6 @@ export type Geschichte = {
   gefragt_von: string | null
   kategorie: string | null
   tags: string[]
-  freigabe: string
   erstellt: string
   pfad: string
   aufnahmen: Aufnahme[]
@@ -118,7 +125,7 @@ export type Geschichte = {
   nur_zuhause: boolean
 }
 
-export type GeschichteKurz = {
+export type GeschichteKurz = Freigabe & {
   id: string
   titel: string
   passiert: string | null
@@ -126,7 +133,6 @@ export type GeschichteKurz = {
   kategorie: string | null
   tags: string[]
   titelbild: string | null
-  freigabe: string
   erstellt: string
   n_aufnahmen: number
 }
@@ -226,6 +232,7 @@ export const api = {
     kategorie: string | null
     tags: string[]
     freigabe: string
+    fuer: number[]
     familienfrage: number | null
   }) =>
     anfrage<Geschichte>('POST', '/api/geschichten', d),
@@ -269,7 +276,7 @@ export const api = {
     }),
   aendern: (
     id: string,
-    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'freigabe' | 'kategorie' | 'tags' | 'nur_zuhause'>>
+    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'kategorie' | 'tags' | 'nur_zuhause'>> & { freigabe?: string; fuer?: number[] }
   ) =>
     anfrage<Geschichte>('PATCH', `/api/geschichten/${id}`, d),
   aufnahmeDazu: (id: string, upload_id: string) =>

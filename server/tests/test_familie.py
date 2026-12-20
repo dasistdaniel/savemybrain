@@ -139,6 +139,77 @@ def test_nur_freigegebenes_ist_sichtbar(angemeldet, lisa):
     assert lisa.get(ton).status_code == 404
 
 
+def _angemeldet(c, client, name):
+    z = _zugang(c, name)
+    b = TestClient(client.app)
+    assert b.post(f"/api/familie/zugang/{z['token']}/anmelden", json=dict(pin=PIN)).status_code == 200
+    b.zugang = z
+    return b
+
+
+def test_freigabe_fuer_einzelne(angemeldet, client, lisa, settings):
+    c, tom = angemeldet, _angemeldet(angemeldet, client, "Tom")
+    alle = _geschichte(c, "Sommer", freigabe="familie")
+    nur = _geschichte(c, "Geheimnis", freigabe="personen", fuer=[lisa.zugang["id"]])
+    foto = _foto(c, nur["id"])
+    assert (nur["freigabe"], nur["fuer"]) == ("personen", [dict(id=lisa.zugang["id"], name="Lisa")])
+
+    def sieht(b):
+        return sorted(g["titel"] for g in b.get("/api/familie/geschichten").json())
+
+    def adressen(b):
+        basis = f"/api/familie/geschichten/{nur['id']}"
+        return {b.get(basis + p).status_code for p in ("", f"/dateien/{nur['aufnahmen'][0]['datei']}", f"/vorschau/{foto['datei']}")}
+
+    assert (sieht(lisa), sieht(tom)) == (["Geheimnis", "Sommer"], ["Sommer"])
+    assert (adressen(lisa), adressen(tom)) == ({200}, {404})
+    gesucht = dict(text="geheimnis")
+    assert list(lisa.post("/api/familie/suche", json=gesucht).json()) == [nur["id"]]
+    assert tom.post("/api/familie/suche", json=gesucht).json() == {}
+    # Für wen freigegeben ist, erfährt die Familie nicht
+    assert not {"freigabe", "fuer"} & set(lisa.get(f"/api/familie/geschichten/{nur['id']}").json())
+    # In der Datei stehen Name und Kennung, aber nichts, womit man sich anmelden könnte
+    datei = settings.archiv / nur["pfad"] / "geschichte.md"
+    assert StoryFile.load(datei).meta["freigegeben_fuer"][0]["name"] == "Lisa" and lisa.zugang["token"] not in datei.read_text()
+
+    # Wechseln wirkt sofort, auch in der Liste des Erzählers
+    c.patch(f"/api/geschichten/{nur['id']}", json=dict(freigabe="personen", fuer=[tom.zugang["id"]]))
+    assert (adressen(lisa), adressen(tom)) == ({404}, {200})
+    stand = {g["titel"]: (g["freigabe"], [z["name"] for z in g["fuer"]]) for g in c.get("/api/geschichten").json()}
+    assert stand == {"Sommer": ("familie", []), "Geheimnis": ("personen", ["Tom"])}
+    # Andere Angaben ändern lässt die Auswahl stehen
+    assert c.patch(f"/api/geschichten/{nur['id']}", json=dict(tags=["x"])).json()["fuer"][0]["name"] == "Tom"
+    for falsch in ([], [999]):
+        assert c.patch(f"/api/geschichten/{nur['id']}", json=dict(freigabe="personen", fuer=falsch)).status_code == 422
+    assert adressen(tom) == {200}
+    c.patch(f"/api/geschichten/{nur['id']}", json=dict(freigabe="privat"))
+    assert adressen(tom) == {404} and "freigegeben_fuer" not in datei.read_text()
+    assert sieht(lisa) == sieht(tom) == [alle["titel"]]
+
+
+def test_entfernter_zugang_vererbt_nichts(angemeldet, client, lisa):
+    c = angemeldet
+    g = _geschichte(c, "Geheimnis", freigabe="personen", fuer=[lisa.zugang["id"]])
+    c.delete(f"/api/zugaenge/{lisa.zugang['id']}")
+    assert c.get(f"/api/geschichten/{g['id']}").json()["freigabe"] == "privat"
+    neue_lisa = _angemeldet(c, client, "Lisa")
+    assert neue_lisa.get("/api/familie/geschichten").json() == []
+    assert neue_lisa.get(f"/api/familie/geschichten/{g['id']}").status_code == 404
+    # Aufnahme, die noch auf dem Gerät lag, als der Zugang entfernt wurde: gespeichert, aber privat
+    g = _geschichte(c, "Später", freigabe="personen", fuer=[lisa.zugang["id"]])
+    assert (g["freigabe"], g["fuer"]) == ("privat", [])
+
+
+def test_antwort_nur_fuer_die_fragende(angemeldet, client, lisa):
+    c, tom = angemeldet, _angemeldet(angemeldet, client, "Tom")
+    for b in (lisa, tom):
+        b.post("/api/familie/fragen", json=dict(text="Wer war deine erste Liebe?"))
+    for f in c.get("/api/familienfragen").json()["offen"]:
+        _geschichte(c, "Antwort", familienfrage=f["id"], freigabe="personen", fuer=[lisa.zugang["id"]])
+    assert lisa.get("/api/familie/fragen").json()[0]["geschichte_id"]
+    assert tom.get("/api/familie/fragen").json()[0]["geschichte_id"] is None
+
+
 def test_nicht_verkleinerbare_fotos_bleiben_draussen(angemeldet, lisa):
     c = angemeldet
     g = _geschichte(c, "Sommer", freigabe="familie")
@@ -178,13 +249,13 @@ def test_familie_kommt_nirgends_sonst_hin(angemeldet, client, lisa):
 
 def test_fragen_stellen_und_beantworten(angemeldet, client, lisa, settings):
     c = angemeldet
-    assert c.get("/api/familienfragen").json() == dict(aktiv=True, offen=[], weggelegt=[])
+    assert c.get("/api/familienfragen").json() == dict(offen=[], weggelegt=[])
     assert lisa.post("/api/familie/fragen", json=dict(text="  ")).status_code == 422
     lisa.post("/api/familie/fragen", json=dict(text=" Wie war  Oma als Kind? "))
     lisa.post("/api/familie/fragen", json=dict(text="Warst du frech?"))
     lisa.post("/api/familie/fragen", json=dict(text="Wen hast du zuerst geküsst?"))
     oma, frech, kuss = c.get("/api/familienfragen").json()["offen"]
-    assert (oma["name"], oma["text"]) == ("Lisa", "Wie war Oma als Kind?")
+    assert (oma["name"], oma["text"], oma["zugang_id"]) == ("Lisa", "Wie war Oma als Kind?", lisa.zugang["id"])
 
     g = _geschichte(c, "Oma Gerda", frage="egal", familienfrage=oma["id"], freigabe="familie")
     assert (g["frage"], g["gefragt_von"], g["freigabe"]) == ("Wie war Oma als Kind?", "Lisa", "familie")

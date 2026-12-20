@@ -39,6 +39,7 @@ FELDER = [
     "orte",
     "personen",
     "frage",
+    "gefragt_von",
     "kategorie",
     "tags",
     "freigabe",

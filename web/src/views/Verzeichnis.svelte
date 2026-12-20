@@ -73,24 +73,6 @@
 {/if}
 
 <style>
-  .reiter {
-    display: inline-flex;
-    background: var(--karte-2);
-    border-radius: 999px;
-    padding: 4px;
-    margin-bottom: 1rem;
-  }
-  .reiter a {
-    padding: 0.4rem 1.3rem;
-    border-radius: 999px;
-    text-decoration: none;
-    color: var(--text-2);
-  }
-  .reiter a.an {
-    background: var(--karte);
-    color: var(--text);
-    font-weight: 600;
-  }
   .suche {
     width: 100%;
     margin-bottom: 0.8rem;

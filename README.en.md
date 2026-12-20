@@ -72,6 +72,16 @@ Recording in the browser needs HTTPS on phones, e.g. via Tailscale (`tailscale s
 `tailscale funnel` for invitation links to friends) or a reverse proxy with a certificate.
 Then set `SMB_COOKIE_SECURE=1`.
 
+## Family access
+
+Under Einstellungen → Familie every person gets their own link, optionally with a PIN. With it they can read and
+listen to the stories you released and send you questions, nothing else. Stories are private until
+you release them. After 10 wrong PINs the access locks until you set a new one. Photos are shown
+scaled down, without embedded location.
+
+Deleting a story moves it to an archive first (Einstellungen → Archiv). It can be deleted for good
+after 30 days, or earlier with your password.
+
 ## Backup
 
 The `archiv/` folder is what matters. `deploy/backup.sh` backs it up with restic to any target.

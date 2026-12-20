@@ -2,6 +2,8 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ImagePlus from '@lucide/svelte/icons/image-plus'
   import MapPin from '@lucide/svelte/icons/map-pin'
+  import Lock from '@lucide/svelte/icons/lock'
+  import Users from '@lucide/svelte/icons/users'
   import Mic from '@lucide/svelte/icons/mic'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash2 from '@lucide/svelte/icons/trash-2'
@@ -118,6 +120,14 @@
     }
   }
 
+  async function freigeben(freigabe: 'familie' | 'privat') {
+    try {
+      g = await api.aendern(id, { freigabe })
+    } catch (e) {
+      fehler = (e as Error).message
+    }
+  }
+
   let loeschen = $state(false)
 
   async function archivieren() {
@@ -188,7 +198,8 @@
         <p class="leise">{wannText(g.passiert)}</p>
         <button onclick={startBearbeiten}><Pencil size={16} /> Bearbeiten</button>
       </div>
-      {#if g.frage && g.frage !== g.titel}<p class="frage">„{g.frage}“</p>{/if}
+      {#if g.gefragt_von}<p class="frage">{g.gefragt_von} fragte: „{g.frage}“</p>
+      {:else if g.frage && g.frage !== g.titel}<p class="frage">„{g.frage}“</p>{/if}
     </header>
   {/if}
 
@@ -253,6 +264,18 @@
         </div>
       {/if}
     </div>
+  {/if}
+
+  {#if !bearbeiten}
+    <p class="sichtbar klein">
+      {#if g.freigabe === 'familie'}
+        <Users size={16} /> Deine Familie kann das sehen.
+        <button class="link" onclick={() => freigeben('privat')}>Nicht mehr zeigen</button>
+      {:else}
+        <Lock size={16} /> Nur du siehst das.
+        <button class="link" onclick={() => freigeben('familie')}>Für die Familie freigeben</button>
+      {/if}
+    </p>
   {/if}
 
   {#if speichert}
@@ -336,6 +359,13 @@
     flex-direction: column;
     gap: 0.45rem;
     margin: 1.2rem 0 2rem;
+  }
+  .sichtbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--text-2);
   }
   .dazu {
     margin: 1.5rem 0 2rem;

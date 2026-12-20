@@ -87,11 +87,21 @@ Modelle funktionieren, ordnen aber anders ein.
 ## Von unterwegs und fürs Handy
 
 Die Aufnahme im Browser funktioniert auf dem Handy nur über HTTPS. Möglich sind zum Beispiel
-Tailscale (`tailscale serve`, für Einladungslinks an Freunde `tailscale funnel`) oder ein
+Tailscale (`tailscale serve`, für Links an Freunde und Familie `tailscale funnel`) oder ein
 Reverse-Proxy mit Zertifikat. Danach in der `.env` `SMB_COOKIE_SECURE=1` setzen. Beim Proxy die
 Upload-Grenze hochsetzen (z. B. `client_max_body_size 50m;` bei Nginx).
 
 Nach mehreren falschen Passwörtern sperrt die App die Anmeldung für eine Weile.
+
+## Für die Familie
+
+Unter Einstellungen → Familie bekommt jede Person einen eigenen Link, auf Wunsch mit PIN. Damit kann sie
+freigegebene Geschichten lesen und anhören und Fragen stellen, sonst nichts. Alle Geschichten sind
+privat, bis du sie freigibst. Nach 10 falschen PINs sperrt sich der Zugang, bis du eine neue
+vergibst. Fotos sieht die Familie verkleinert und ohne eingebetteten Aufnahmeort.
+
+Löschen verschiebt eine Geschichte erst ins Archiv (Einstellungen → Archiv). Endgültig löschen
+lässt sie sich nach 30 Tagen, vorher nur mit Passwort.
 
 ## Sicherung
 

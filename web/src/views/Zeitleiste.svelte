@@ -141,7 +141,7 @@
           <span>
             <span class="titel">{g.titel}</span>
             <span class="leise klein">
-              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : ''].filter(Boolean).join(' · ')}
+              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', g.freigabe === 'familie' ? 'für die Familie' : ''].filter(Boolean).join(' · ')}
             </span>
             {#if treffer?.[g.id] && treffer[g.id].feld !== 'Titel'}
               {@const t = treffer[g.id]}
@@ -167,18 +167,6 @@
   }
   .nichts {
     margin: 1.5rem 0;
-  }
-  .fund {
-    display: block;
-    margin-top: 0.4rem;
-    font-size: 0.95rem;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-  }
-  mark {
-    background: var(--sonne);
-    color: var(--auf-sonne);
-    border-radius: 0.2rem;
   }
   .leiste p {
     margin: 0;

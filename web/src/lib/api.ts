@@ -35,6 +35,34 @@ export function einladungsLink(token: string) {
   return `${location.origin}/#/e/${token}`
 }
 
+/** Lesezugang einer Person aus der Familie. pin: ob eine nötig ist */
+export type Zugang = { id: number; name: string; token: string; erstellt: number; zuletzt: number | null; pin: boolean; gesperrt: boolean }
+export type Familienfrage = { id: number; name: string; text: string; erstellt: number }
+export type Familienfragen = { aktiv: boolean; offen: Familienfrage[]; weggelegt: Familienfrage[] }
+
+/** Was die Familie sieht, siehe familie.py */
+export type FamilieListe = { id: string; titel: string; passiert: string | null; kategorie: string | null; titelbild: string | null }
+export type FamilieFoto = { datei: string; beschreibung: string; aufgenommen: string | null; vorschau: string; gross: string }
+export type FamilieGeschichte = {
+  id: string
+  titel: string
+  passiert: string | null
+  frage: string | null
+  gefragt_von: string | null
+  kategorie: string | null
+  tags: string[]
+  personen: string[]
+  orte: string[]
+  aufnahmen: Omit<Aufnahme, 'abschrift'>[]
+  fotos: FamilieFoto[]
+}
+export type FamilieZugang = { von: string; name: string; pin: boolean; angemeldet: boolean }
+export type EigeneFrage = { id: number; text: string; erstellt: number; geschichte_id: string | null; titel: string | null }
+
+export function familienLink(token: string) {
+  return `${location.origin}/#/f/${token}`
+}
+
 export type VerzeichnisArt = 'personen' | 'orte'
 
 export type VerzeichnisZeile = {
@@ -76,6 +104,8 @@ export type Geschichte = {
   orte: string[]
   personen: string[]
   frage: string | null
+  /** Name, wenn jemand aus der Familie gefragt hat */
+  gefragt_von: string | null
   kategorie: string | null
   tags: string[]
   freigabe: string
@@ -96,6 +126,7 @@ export type GeschichteKurz = {
   kategorie: string | null
   tags: string[]
   titelbild: string | null
+  freigabe: string
   erstellt: string
   n_aufnahmen: number
 }
@@ -132,7 +163,7 @@ async function anfrage<T>(methode: string, pfad: string, daten?: unknown): Promi
     headers: daten === undefined ? {} : { 'Content-Type': 'application/json' },
     body: daten === undefined ? undefined : JSON.stringify(daten)
   })
-  if (r.status === 401 && pfad !== '/api/anmelden') beiAbmeldung()
+  if (r.status === 401 && pfad !== '/api/anmelden' && !pfad.startsWith('/api/familie/')) beiAbmeldung()
   if (!r.ok) {
     let text = r.statusText
     try {
@@ -194,8 +225,28 @@ export const api = {
     frage: string | null
     kategorie: string | null
     tags: string[]
+    freigabe: string
+    familienfrage: number | null
   }) =>
     anfrage<Geschichte>('POST', '/api/geschichten', d),
+  zugaenge: () => anfrage<Zugang[]>('GET', '/api/zugaenge'),
+  zugangAnlegen: (name: string, pin: string) => anfrage<Zugang>('POST', '/api/zugaenge', { name, pin }),
+  zugangNeuePin: (id: number, pin: string) => anfrage<Zugang>('POST', `/api/zugaenge/${id}/pin`, { pin }),
+  zugangEntfernen: (id: number) => anfrage('DELETE', `/api/zugaenge/${id}`),
+  familienfragen: () => anfrage<Familienfragen>('GET', '/api/familienfragen'),
+  familienfrageUmstellen: (id: number, wie: 'weglegen' | 'vorlegen') =>
+    anfrage<Familienfragen>('POST', `/api/familienfragen/${id}/${wie}`),
+  familie: {
+    zugang: (token: string) =>
+      anfrage<FamilieZugang>('GET', `/api/familie/zugang/${encodeURIComponent(token)}`),
+    anmelden: (token: string, pin: string) =>
+      anfrage('POST', `/api/familie/zugang/${encodeURIComponent(token)}/anmelden`, { pin }),
+    geschichten: () => anfrage<FamilieListe[]>('GET', '/api/familie/geschichten'),
+    geschichte: (id: string) => anfrage<FamilieGeschichte>('GET', `/api/familie/geschichten/${id}`),
+    suchen: (text: string) => anfrage<Record<string, Treffer>>('POST', '/api/familie/suche', { text }),
+    fragen: () => anfrage<EigeneFrage[]>('GET', '/api/familie/fragen'),
+    frageStellen: (text: string) => anfrage<EigeneFrage[]>('POST', '/api/familie/fragen', { text })
+  },
   einladungen: (geschichteId?: string) =>
     anfrage<Einladung[]>('GET', `/api/einladungen${geschichteId ? `?geschichte_id=${geschichteId}` : ''}`),
   einladen: (d: { name: string; frage: string; geschichte_id?: string | null; tage?: number }) =>

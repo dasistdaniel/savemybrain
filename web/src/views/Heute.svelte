@@ -5,16 +5,21 @@
   import FotoWahl from '../components/FotoWahl.svelte'
   import Rekorder from '../components/Rekorder.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, type Frage } from '../lib/api'
+  import { api, type Familienfrage, type Familienfragen, type Frage } from '../lib/api'
   import { ablage, type Wartend } from '../lib/ablage'
   import { sichern } from '../lib/upload'
-  import { gehe } from '../lib/zustand.svelte'
+  import { gehe, zustand } from '../lib/zustand.svelte'
 
   let frage = $state<Frage | null>(null)
   let offen = $state(0)
   let gesamt = $state(0)
   let ueberspringen = $state(0)
   let ohneFrage = $state(false)
+  let familie = $state<Familienfragen | null>(null)
+  // Gewählte Frage aus der Familie; geht der Frage des Tages vor
+  let gefragt = $state<Familienfrage | null>(null)
+  let fuerFamilie = $state(false)
+  const jetzt = $derived(gefragt?.text ?? (ohneFrage ? null : (frage?.text ?? null)))
 
   let aufnahme = $state<{ blob: Blob; mime: string; dauer: number; url: string } | null>(null)
   let titel = $state('')
@@ -41,7 +46,21 @@
   onMount(() => {
     frageLaden()
     wartendLaden()
+    api.familienfragen().then((f) => (familie = f), () => {})
   })
+
+  function familieBeantworten(f: Familienfrage) {
+    gefragt = f
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function familieWeglegen(f: Familienfrage) {
+    try {
+      familie = await api.familienfrageUmstellen(f.id, 'weglegen')
+    } catch (e) {
+      fehler = (e as Error).message
+    }
+  }
 
   function andereFrage() {
     ueberspringen++
@@ -55,6 +74,8 @@
     kategorie = null
     tags = []
     fotos = []
+    // Wer gefragt hat, wartet auf die Antwort
+    fuerFamilie = gefragt !== null
   }
 
   function verwerfen() {
@@ -65,7 +86,7 @@
 
   async function speichern() {
     if (!aufnahme) return
-    const f = ohneFrage ? null : frage?.text ?? null
+    const f = jetzt
     const w: Wartend = {
       id: crypto.randomUUID(),
       blob: aufnahme.blob,
@@ -76,8 +97,10 @@
       passiert,
       frage: f,
       // Mit Frage kommt die Kategorie vom Server (Lebensabschnitt der Frage)
-      kategorie: f ? null : kategorie,
+      kategorie: f && !gefragt ? null : kategorie,
       tags: $state.snapshot(tags),
+      freigabe: fuerFamilie ? 'familie' : 'privat',
+      familienfrage: gefragt?.id ?? null,
       fotos: [...fotos]
     }
     await hochladen(w)
@@ -141,19 +164,25 @@
     {/if}
     <label>
       Titel
-      <input bind:value={titel} placeholder={(!ohneFrage && frage?.text) || 'Worum geht es?'} maxlength="200" />
+      <input bind:value={titel} placeholder={jetzt || 'Worum geht es?'} maxlength="200" />
     </label>
     <label>
       Wann ist das passiert?
       <Wann bind:wert={passiert} />
     </label>
     <p class="leise klein">Ungefähr reicht. Ohne Jahr landet die Geschichte unter „ohne Datum“.</p>
-    {#if ohneFrage || !frage}
+    {#if gefragt || ohneFrage || !frage}
       <Einordnung bind:kategorie bind:tags />
     {:else}
       <p class="leise klein">Kategorie: {frage.abschnitt}. Tags vergibt der PC nach dem Abschreiben, ändern kannst du sie in der Geschichte.</p>
     {/if}
     <FotoWahl bind:fotos />
+    {#if familie?.aktiv || gefragt}
+      <label class="haken">
+        <input type="checkbox" bind:checked={fuerFamilie} />
+        <span>Deine Familie darf diese Geschichte sehen{gefragt ? `, auch ${gefragt.name}` : ''}</span>
+      </label>
+    {/if}
     <div class="knoepfe">
       <button class="haupt" onclick={speichern}>Speichern</button>
       <button class="leise" onclick={verwerfen}>Verwerfen</button>
@@ -162,17 +191,24 @@
   </section>
 {:else}
   <section class="buehne mit-knopf">
-    {#if ohneFrage}
+    {#if gefragt}
+      <p class="abschnitt">{gefragt.name} fragt</p>
+      <h1>{gefragt.text}</h1>
+      {#if !zustand.nimmtAuf}<button class="link" onclick={() => (gefragt = null)}>Zurück zur Frage des Tages</button>{/if}
+    {:else if ohneFrage}
       <p class="abschnitt">Freie Geschichte</p>
       <h1>Was fällt dir gerade ein?</h1>
-      <button class="link" onclick={() => (ohneFrage = false)}>Zurück zur Frage des Tages</button>
+      {#if !zustand.nimmtAuf}<button class="link" onclick={() => (ohneFrage = false)}>Zurück zur Frage des Tages</button>{/if}
     {:else if frage}
       <p class="abschnitt">{frage.abschnitt}</p>
       <h1>{frage.text}</h1>
-      <div class="knoepfe wahl">
-        <button class="link" onclick={andereFrage}>Andere Frage</button>
-        <button class="link" onclick={() => (ohneFrage = true)}>Ohne Frage erzählen</button>
-      </div>
+      <!-- Während der Aufnahme bleibt die Frage stehen, sonst gehörte die Antwort zur falschen -->
+      {#if !zustand.nimmtAuf}
+        <div class="knoepfe wahl">
+          <button class="link" onclick={andereFrage}>Andere Frage</button>
+          <button class="link" onclick={() => (ohneFrage = true)}>Ohne Frage erzählen</button>
+        </div>
+      {/if}
     {:else}
       <h1>Alle Fragen beantwortet</h1>
       <p>Du kannst trotzdem jederzeit frei erzählen.</p>
@@ -185,10 +221,35 @@
     <p class="leise mitte klein stand">{gesamt - offen} von {gesamt} Fragen beantwortet</p>
   {/if}
 
+  {#if !zustand.nimmtAuf && familie?.offen.some((f) => f.id !== gefragt?.id)}
+    <section>
+      <h2>Fragen aus der Familie</h2>
+      {#each familie.offen.filter((f) => f.id !== gefragt?.id) as f (f.id)}
+        <div class="karte familienfrage">
+          <p class="leise klein">{f.name} fragt</p>
+          <p class="text">{f.text}</p>
+          <div class="knoepfe">
+            <button class="haupt" onclick={() => familieBeantworten(f)}>Beantworten</button>
+            <button class="leise" onclick={() => familieWeglegen(f)}>Weglegen</button>
+          </div>
+        </div>
+      {/each}
+    </section>
+  {/if}
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
 {/if}
 
 <style>
+  .familienfrage p {
+    margin: 0 0 0.3rem;
+  }
+  .familienfrage .text {
+    font-family: var(--erzaehlschrift);
+    font-size: 1.15rem;
+    line-height: 1.4;
+    margin-bottom: 0.9rem;
+    overflow-wrap: anywhere;
+  }
   .wahl {
     gap: 0.5rem 1.4rem;
   }

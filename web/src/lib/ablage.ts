@@ -16,6 +16,9 @@ export type Wartend = {
   frage?: string | null
   kategorie?: string | null
   tags?: string[]
+  freigabe?: string
+  /** Antwort auf eine Frage aus der Familie */
+  familienfrage?: number | null
   /** … oder Ergänzung zu einer bestehenden */
   geschichteId?: string
   /** Fotos, die zur Geschichte gehören */

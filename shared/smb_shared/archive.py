@@ -245,6 +245,7 @@ class Archive:
         freigabe: str = "privat",
         kategorie: str | None = None,
         tags: list[str] | None = None,
+        gefragt_von: str | None = None,
     ) -> Path:
         titel = (titel or "").strip() or "Ohne Titel"
         passiert = pruefe_passiert(passiert)
@@ -259,6 +260,7 @@ class Archive:
                     "orte": [],
                     "personen": [],
                     "frage": frage,
+                    **({"gefragt_von": gefragt_von} if gefragt_von else {}),
                     "kategorie": (kategorie or "").strip() or None,
                     "tags": tags_aufraeumen(tags or []),
                     "freigabe": freigabe,

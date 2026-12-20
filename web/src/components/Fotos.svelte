@@ -3,10 +3,14 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import X from '@lucide/svelte/icons/x'
-  import { api, datumText, type Geschichte } from '../lib/api'
+  import { api, datumText, type FamilieFoto, type Geschichte } from '../lib/api'
   import { fotosHochladen } from '../lib/upload'
 
-  type Props = { g: Geschichte; geaendert: (g: Geschichte) => void }
+  type Props = {
+    g: { id: string; fotos: (FamilieFoto & { url?: string })[] }
+    /** Fehlt es, lassen sich die Fotos nur ansehen */
+    geaendert?: (g: Geschichte) => void
+  }
   let { g, geaendert }: Props = $props()
 
   let offen = $state<number | null>(null)
@@ -50,7 +54,7 @@
     fehler = ''
     try {
       const neu = await fotosHochladen(g.id, dateien, (a) => (fortschritt = a))
-      if (neu) geaendert(neu)
+      if (neu) geaendert?.(neu)
     } catch (e) {
       fehler = 'Hochladen hat nicht geklappt: ' + (e as Error).message
     } finally {
@@ -61,7 +65,7 @@
   async function beschreibungSpeichern() {
     if (!foto) return
     try {
-      geaendert(await api.fotoAendern(g.id, foto.datei, beschreibung))
+      geaendert?.(await api.fotoAendern(g.id, foto.datei, beschreibung))
       schreibt = false
     } catch (e) {
       fehler = (e as Error).message
@@ -71,7 +75,7 @@
   async function entfernen() {
     if (!foto || !confirm('Dieses Foto aus der Geschichte nehmen? Es kommt in den Papierkorb im Archiv.')) return
     try {
-      geaendert(await api.fotoEntfernen(g.id, foto.datei))
+      geaendert?.(await api.fotoEntfernen(g.id, foto.datei))
       offen = null
     } catch (e) {
       fehler = (e as Error).message
@@ -117,10 +121,13 @@
       {:else}
         {#if foto.beschreibung}<p>{foto.beschreibung}</p>{/if}
         <p class="leise klein">
-          {#if foto.aufgenommen}Aufgenommen am {datumText(foto.aufgenommen)} ·{/if}
+          {#if foto.aufgenommen}Aufgenommen am {datumText(foto.aufgenommen)}{/if}
+          {#if geaendert}
+          {#if foto.aufgenommen}·{/if}
           <button class="link" onclick={() => (schreibt = true)}>{foto.beschreibung ? 'Beschreibung ändern' : 'Beschreiben'}</button>
           · <a href={foto.url} target="_blank" rel="noopener">Original</a>
           · <button class="link" onclick={entfernen}>Entfernen</button>
+          {/if}
         </p>
       {/if}
     </div>

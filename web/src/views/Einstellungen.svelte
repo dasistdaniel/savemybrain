@@ -6,9 +6,11 @@
   import Cpu from '@lucide/svelte/icons/cpu'
   import Type from '@lucide/svelte/icons/type'
   import UserPlus from '@lucide/svelte/icons/user-plus'
+  import Users from '@lucide/svelte/icons/users'
   import type { Component } from 'svelte'
   import ListChecks from '@lucide/svelte/icons/list-checks'
   import Archiv from './einstellungen/Archiv.svelte'
+  import Familie from './einstellungen/Familie.svelte'
   import Katalog from './einstellungen/Katalog.svelte'
   import Namen from './einstellungen/Namen.svelte'
   import Profil from './einstellungen/Profil.svelte'
@@ -25,6 +27,13 @@
       text: 'Dein Name, Passwort ändern.',
       symbol: CircleUser,
       ansicht: Profil
+    },
+    {
+      pfad: 'familie',
+      titel: 'Familie',
+      text: 'Wer deine Geschichten lesen und dir Fragen stellen darf, und welche Geschichten sichtbar sind.',
+      symbol: Users,
+      ansicht: Familie
     },
     {
       pfad: 'fragen',

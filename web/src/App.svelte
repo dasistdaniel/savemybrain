@@ -14,6 +14,7 @@
   import Zeitleiste from './views/Zeitleiste.svelte'
   import Verzeichnis from './views/Verzeichnis.svelte'
   import Eintrag from './views/Eintrag.svelte'
+  import Familie from './views/Familie.svelte'
   import Gast from './views/Gast.svelte'
   import type { VerzeichnisArt } from './lib/api'
 
@@ -35,6 +36,9 @@
   const einstellung = $derived(zustand.route.match(/^#\/einstellungen(?:\/([\w-]+))?\/?$/)?.[1] ?? (zustand.route.startsWith('#/einstellungen') ? '' : null))
 
   const gastToken = $derived(zustand.route.match(/^#\/e\/([\w-]+)/)?.[1] ?? null)
+
+  // #/f/<token>, #/f/<token>/fragen, #/f/<token>/geschichte/<id>
+  const familie = $derived(zustand.route.match(/^#\/f\/([\w-]+)(?:\/(.*))?$/))
 
   // #/personen, #/orte und #/personen/<name>
   const verzeichnis = $derived.by(() => {
@@ -65,10 +69,13 @@
   }
 </script>
 
-<main class:mit-nav={zustand.ich && !gastToken}>
+<main class:mit-nav={zustand.ich && !gastToken && !familie}>
   {#if gastToken}
     <!-- Einladungslink: ohne Anmeldung, auch wenn jemand angemeldet ist -->
     {#key gastToken}<Gast token={gastToken} />{/key}
+  {:else if familie}
+    <!-- Lesezugang für die Familie: eigene Anmeldung mit PIN -->
+    {#key familie[1]}<Familie token={familie[1]} unterseite={familie[2] ?? ''} />{/key}
   {:else if !zustand.geprueft}
     <p class="leise mitte">…</p>
   {:else if !zustand.ich && zustand.einrichtung}

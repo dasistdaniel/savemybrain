@@ -37,7 +37,7 @@ from smb_shared.archive import (
     whisper_hinweis,
 )
 
-from . import auth, fotos, suche, tus
+from . import auth, familie, fotos, suche, tus
 from . import konto as kontodatei
 from .config import Settings
 from .db import DB
@@ -94,6 +94,9 @@ class NeueGeschichte(BaseModel):
     frage: str | None = Field(default=None, max_length=500)
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
+    freigabe: str = "privat"
+    # Antwort auf eine Frage aus der Familie
+    familienfrage: int | None = None
 
 
 class KatalogFrage(BaseModel):
@@ -775,6 +778,7 @@ def create_app(s: Settings) -> FastAPI:
             "orte": namen_liste(m.get("orte")),
             "personen": namen_liste(m.get("personen")),
             "frage": m.get("frage"),
+            "gefragt_von": m.get("gefragt_von"),
             "kategorie": m.get("kategorie") or None,
             "tags": tags_aufraeumen(m.get("tags")),
             "freigabe": m.get("freigabe") or "privat",
@@ -826,6 +830,14 @@ def create_app(s: Settings) -> FastAPI:
 
     @app.post("/api/geschichten", status_code=201)
     def anlegen(daten: NeueGeschichte, user: str = Depends(aktueller_user)):
+        if daten.freigabe not in FREIGABEN:
+            raise HTTPException(422, "Unbekannte Freigabe")
+        # Gibt es die Frage nicht mehr, wird es trotzdem eine Geschichte: keine Aufnahme geht verloren
+        gefragt = daten.familienfrage and db.one(
+            "SELECT * FROM familienfragen WHERE id=? AND user=?", daten.familienfrage, user
+        )
+        if gefragt:
+            daten.frage = gefragt["text"]
         kategorie = pruefe_kategorie(daten.kategorie, user)
         if kategorie is None and daten.frage:
             # Antwort auf eine Frage: Kategorie ist deren Lebensabschnitt
@@ -833,13 +845,16 @@ def create_app(s: Settings) -> FastAPI:
         quelle, mime = upload_uebernehmen(daten.upload_id, user)
         try:
             ordner = archiv.create_story(
-                user, daten.titel, daten.passiert, daten.frage, kategorie=kategorie, tags=daten.tags
+                user, daten.titel, daten.passiert, daten.frage, freigabe=daten.freigabe, kategorie=kategorie,
+                tags=daten.tags, gefragt_von=gefragt["name"] if gefragt else None,
             )
         except ValueError as e:
             raise HTTPException(422, str(e))
         archiv.add_recording(ordner, quelle, mime, user, konto.anzeigename)
         db.run("DELETE FROM uploads WHERE id=?", daten.upload_id)
         gid = index_story(db, archiv, user, ordner)
+        if gefragt:
+            db.run("UPDATE familienfragen SET status='beantwortet', geschichte_id=? WHERE id=?", gid, gefragt["id"])
         return detail(gid, user)
 
     @app.get("/api/geschichten/{gid}")
@@ -1043,6 +1058,10 @@ def create_app(s: Settings) -> FastAPI:
         pfad = datei_in(ordner, sf, datei)
         art = "text/vtt" if pfad.suffix == ".vtt" else None
         return FileResponse(pfad, media_type=art)
+
+    app.include_router(
+        familie.router(s, db, konto, familie.Helfer(aktueller_user, finde, datei_in, gedrosselt, fehlversuch))
+    )
 
     # --- Abschreib-Dienst -------------------------------------------------------
 

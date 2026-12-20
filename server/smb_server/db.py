@@ -66,6 +66,32 @@ CREATE TABLE IF NOT EXISTS einladungen (
     antworten INTEGER NOT NULL DEFAULT 0,
     zuletzt REAL
 );
+CREATE TABLE IF NOT EXISTS familienzugaenge (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    erstellt REAL NOT NULL DEFAULT (unixepoch()),
+    zuletzt REAL,
+    fehlversuche INTEGER NOT NULL DEFAULT 0,
+    entfernt INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS familiensitzungen (
+    token_hash TEXT PRIMARY KEY,
+    zugang_id INTEGER NOT NULL,
+    ablauf REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS familienfragen (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    zugang_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    erstellt REAL NOT NULL DEFAULT (unixepoch()),
+    status TEXT NOT NULL DEFAULT 'offen',
+    geschichte_id TEXT
+);
 CREATE TABLE IF NOT EXISTS uploads (
     id TEXT PRIMARY KEY,
     user TEXT NOT NULL,

@@ -62,7 +62,9 @@ export async function sichern(w: Wartend, fortschritt: (anteil: number) => void)
           passiert: w.passiert ?? null,
           frage: w.frage ?? null,
           kategorie: w.kategorie ?? null,
-          tags: w.tags ?? []
+          tags: w.tags ?? [],
+          freigabe: w.freigabe ?? 'privat',
+          familienfrage: w.familienfrage ?? null
         })
   }
   // Ab hier gibt es die Aufnahme schon: bei einem Abbruch nur noch die übrigen Fotos senden

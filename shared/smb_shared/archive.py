@@ -131,11 +131,15 @@ FRIST_TAGE = 30
 
 
 def freigegeben_fuer(meta: dict) -> list[str]:
-    """Kennungen der Zugänge, für die eine Geschichte mit `freigabe: personen` sichtbar ist."""
-    liste = meta.get("freigegeben_fuer")
-    if meta.get("freigabe") != "personen" or not isinstance(liste, list):
+    """Kennungen der Zugänge, auf die eine Freigabe beschränkt ist.
+
+    Bei `freigabe: nach-meinem-tod` heißt eine leere Liste: für alle. Steht in der Datei etwas
+    Unlesbares, kommt deshalb eine Kennung zurück, die auf niemanden passt."""
+    if meta.get("freigabe") not in ("personen", "nach-meinem-tod") or not meta.get("freigegeben_fuer"):
         return []
-    return [str(e["zugang"]) for e in liste if isinstance(e, dict) and e.get("zugang")]
+    liste = meta["freigegeben_fuer"]
+    raus = [str(e["zugang"]) for e in liste if isinstance(e, dict) and e.get("zugang")] if isinstance(liste, list) else []
+    return raus or ["?"]
 
 
 def fotos_von(sf: StoryFile) -> list[dict]:

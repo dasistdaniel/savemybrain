@@ -5,7 +5,7 @@ export const zustand = $state({
   geprueft: false,
   // Frische Installation: erst einrichten, dann anmelden
   einrichtung: false,
-  // Während einer Aufnahme ist die Navigation weg, damit kein Fehltipp sie abbricht
+  // Während einer Aufnahme (und solange ein frischer Nachlassbrief zu sehen ist) ist die Navigation weg, damit kein Fehltipp sie abbricht
   nimmtAuf: false,
   // Suchtext der Zeitleiste: bleibt stehen, wenn man aus einer Geschichte zurückkommt
   suche: '',

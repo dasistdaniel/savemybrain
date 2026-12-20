@@ -100,6 +100,24 @@ freigegebene Geschichten lesen und anhören und Fragen stellen, sonst nichts. Al
 privat, bis du sie freigibst: für alle oder nur für einzelne Personen. Nach 10 falschen PINs sperrt sich der Zugang, bis du eine neue
 vergibst. Fotos sieht die Familie verkleinert und ohne eingebetteten Aufnahmeort.
 
+## Nachlass
+
+Unter Einstellungen → Nachlass erstellst du einen Brief zum Ausdrucken, mit 12 Wörtern, QR-Code und
+Anleitung. Wer ihn hat, gibt die Wörter ein, dann beginnt eine Wartezeit von 30 Tagen. Du wirst
+gewarnt und kannst jederzeit stoppen. Danach werden die Geschichten sichtbar, die du „erst nach
+meinem Tod“ freigegeben hast, und wer den Brief hat, kann alles lesen, herunterladen und für die
+Familie freigeben, aber nichts ändern oder löschen. Auf dem Server liegt nur eine Prüfsumme der
+Wörter. Der Brief öffnet die laufende App; ist der Server abgeschaltet, hilft er nicht.
+
+## Benachrichtigungen
+
+Unter Einstellungen → Benachrichtigungen schickt die App Nachrichten aufs Handy: über
+[ntfy](https://ntfy.sh) (auch selbst gehostet) oder jeden Dienst, den
+[Apprise](https://github.com/caronc/apprise) kennt, zum Beispiel Gotify, Pushover, Telegram oder
+E-Mail. Die Nachrichten nennen höchstens einen Namen, nie den Inhalt.
+
+## Löschen
+
 Löschen verschiebt eine Geschichte erst ins Archiv (Einstellungen → Archiv). Endgültig löschen
 lässt sie sich nach 30 Tagen, vorher nur mit Passwort.
 

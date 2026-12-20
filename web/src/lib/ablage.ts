@@ -19,6 +19,7 @@ export type Wartend = {
   freigabe?: string
   /** Zugänge, bei freigabe 'personen' */
   fuer?: number[]
+  spaeter?: boolean
   /** Antwort auf eine Frage aus der Familie */
   familienfrage?: number | null
   /** … oder Ergänzung zu einer bestehenden */

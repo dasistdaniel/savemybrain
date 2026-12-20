@@ -38,7 +38,7 @@ from smb_shared.archive import (
     whisper_hinweis,
 )
 
-from . import auth, familie, fotos, suche, tus
+from . import auth, familie, fotos, nachlass, push, suche, tus
 from . import konto as kontodatei
 from .config import Settings
 from .db import DB
@@ -98,6 +98,8 @@ class NeueGeschichte(BaseModel):
     freigabe: str = "privat"
     # Zugänge aus der Familie, nur bei freigabe "personen"
     fuer: list[int] = Field(default_factory=list, max_length=200)
+    # erst nach dem Tod des Erzählers, siehe nachlass.py
+    spaeter: bool = False
     # Antwort auf eine Frage aus der Familie
     familienfrage: int | None = None
 
@@ -160,6 +162,8 @@ class Aenderung(BaseModel):
     personen: list[str] | None = None
     freigabe: str | None = None
     fuer: list[int] = Field(default_factory=list, max_length=200)
+    # erst nach dem Tod des Erzählers, siehe nachlass.py
+    spaeter: bool = False
     kategorie: str | None = Field(default=None, max_length=100)
     tags: list[str] | None = Field(default=None, max_length=50)
     # an kein fremdes Sprachmodell schicken
@@ -193,7 +197,7 @@ class Fehler(BaseModel):
     fehler: str = ""
 
 
-FREIGABEN = {"privat", "familie", "personen", "nach-meinem-tod"}
+FREIGABEN = {"privat", "familie", "personen"}
 
 
 def create_app(s: Settings) -> FastAPI:
@@ -218,6 +222,10 @@ def create_app(s: Settings) -> FastAPI:
                     db.run("DELETE FROM uploads WHERE id=?", row["id"])
             except Exception:
                 pass
+            try:
+                nachlass.alle_benachrichtigen(db)
+            except Exception:
+                log.exception("Benachrichtigung zum Nachlass-Code fehlgeschlagen")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -247,7 +255,15 @@ def create_app(s: Settings) -> FastAPI:
             )
             if row:
                 return row["user"]
+        if user := nachlass.verwalter_von(db, request):
+            if not nachlass.verwalter_darf(request):
+                raise HTTPException(403, "Das kann nur der Erzähler.")
+            request.state.verwalter = True
+            return user
         raise HTTPException(401, "Nicht angemeldet")
+
+    def ist_verwalter(request: Request) -> bool:
+        return getattr(request.state, "verwalter", False)
 
     def worker(request: Request) -> None:
         kopf = request.headers.get("Authorization", "")
@@ -356,17 +372,26 @@ def create_app(s: Settings) -> FastAPI:
         token = request.cookies.get(auth.COOKIE)
         if token:
             db.run("DELETE FROM sitzungen WHERE token_hash=?", auth.token_hash(token))
+        if token := request.cookies.get(nachlass.COOKIE):
+            db.run("DELETE FROM nachlasssitzungen WHERE token_hash=?", auth.token_hash(token))
         response.delete_cookie(auth.COOKIE)
+        response.delete_cookie(nachlass.COOKIE, path="/api")
         return {"ok": True}
 
     @app.get("/api/ich")
-    def ich(user: str = Depends(aktueller_user)):
+    def ich(request: Request, user: str = Depends(aktueller_user)):
         offen = db.one(
             "SELECT count(*) n FROM auftraege a JOIN geschichten g ON g.id=a.geschichte_id "
             "WHERE g.user=? AND a.art='abschrift' AND a.status IN ('offen','laeuft')",
             user,
         )["n"]
-        return {"user": user, "anzeigename": konto.anzeigename, "abschriften_offen": offen}
+        st = nachlass.stand(db, user)
+        return {
+            "user": user, "anzeigename": konto.anzeigename, "abschriften_offen": offen,
+            "verwalter": ist_verwalter(request),
+            # Läuft die Wartezeit, oder ist sie schon um? Dann warnt jede Seite
+            "nachlass": {"frei_ab": st["frei_ab"], "frei": st["frei"]} if st["ausgeloest"] else None,
+        }
 
     # --- Einladungen ------------------------------------------------------------
     # Ein Freund bekommt einen geheimen Link mit einer Frage. Ohne Konto kann er damit
@@ -476,6 +501,7 @@ def create_app(s: Settings) -> FastAPI:
             "UPDATE einladungen SET antworten=antworten+1, zuletzt=?, geschichte_id=? WHERE id=?",
             time.time(), gid, r["id"],
         )
+        push.im_hintergrund(push.senden, db, r["user"], "Neue Antwort", f"{name} hat in SaveMyBrain auf deine Einladung geantwortet.")
         return {"ok": True, "antworten": r["antworten"] + 1}
 
     # --- Fragen ---------------------------------------------------------------
@@ -851,6 +877,8 @@ def create_app(s: Settings) -> FastAPI:
         # Gibt es die Zugänge nicht mehr, bleibt die Geschichte privat
         fuer = familie.freigabe_eintraege(db, user, daten.fuer) if daten.freigabe == "personen" else []
         freigabe = "privat" if daten.freigabe == "personen" and not fuer else daten.freigabe
+        if daten.spaeter and freigabe != "privat":
+            freigabe = "nach-meinem-tod"
         quelle, mime = upload_uebernehmen(daten.upload_id, user)
         try:
             ordner = archiv.create_story(
@@ -871,15 +899,19 @@ def create_app(s: Settings) -> FastAPI:
         return detail(gid, user)
 
     @app.patch("/api/geschichten/{gid}")
-    def aendern(gid: str, daten: Aenderung, user: str = Depends(aktueller_user)):
+    def aendern(gid: str, daten: Aenderung, request: Request, user: str = Depends(aktueller_user)):
         felder = daten.model_dump(exclude_unset=True)
+        if ist_verwalter(request) and set(felder) - {"freigabe", "fuer"}:
+            raise HTTPException(403, "Das kann nur der Erzähler.")
         if "freigabe" in felder and felder["freigabe"] not in FREIGABEN:
             raise HTTPException(422, "Unbekannte Freigabe")
-        fuer = felder.pop("fuer", [])
+        fuer, spaeter = felder.pop("fuer", []), felder.pop("spaeter", False)
         if felder.get("freigabe") == "personen":
             felder["freigegeben_fuer"] = familie.freigabe_eintraege(db, user, fuer)
             if not felder["freigegeben_fuer"]:
                 raise HTTPException(422, "Bitte mindestens eine Person auswählen.")
+        if spaeter and felder.get("freigabe") in ("familie", "personen"):
+            felder["freigabe"] = "nach-meinem-tod"
         if "kategorie" in felder:
             felder["kategorie"] = pruefe_kategorie(felder["kategorie"], user)
         with archiv.lock:
@@ -1076,6 +1108,9 @@ def create_app(s: Settings) -> FastAPI:
     app.include_router(
         familie.router(s, db, konto, familie.Helfer(aktueller_user, finde, datei_in, gedrosselt, fehlversuch))
     )
+
+    app.include_router(push.router(db, aktueller_user))
+    app.include_router(nachlass.router(s, db, konto, aktueller_user, gedrosselt, fehlversuch))
 
     # --- Abschreib-Dienst -------------------------------------------------------
 

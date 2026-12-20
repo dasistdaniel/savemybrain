@@ -93,6 +93,27 @@ CREATE TABLE IF NOT EXISTS familienfragen (
     status TEXT NOT NULL DEFAULT 'offen',
     geschichte_id TEXT
 );
+CREATE TABLE IF NOT EXISTS push_ziele (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    adresse TEXT NOT NULL,
+    alles INTEGER NOT NULL DEFAULT 1,
+    fehler INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS nachlass (
+    user TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    erstellt REAL NOT NULL,
+    warte_tage INTEGER NOT NULL,
+    ausgeloest REAL,
+    gemeldet REAL,
+    ende_gemeldet INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS nachlasssitzungen (
+    token_hash TEXT PRIMARY KEY,
+    user TEXT NOT NULL,
+    ablauf REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS uploads (
     id TEXT PRIMARY KEY,
     user TEXT NOT NULL,

@@ -397,3 +397,21 @@ mark {
   color: var(--auf-sonne);
   border-radius: 0.2rem;
 }
+
+/* Drucken: nur der Nachlassbrief, ohne Bedienung */
+@media print {
+  nav,
+  .zurueck,
+  .zurueck + h1,
+  .nicht-drucken,
+  .alarm {
+    display: none !important;
+  }
+  :root,
+  body {
+    background: #fff !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

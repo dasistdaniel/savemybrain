@@ -3,6 +3,10 @@
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import { onMount } from 'svelte'
   import { api, datumText, familienLink, namenText, type Familienfrage, type GeschichteKurz, type Zugang } from '../../lib/api'
+  import { zustand } from '../../lib/zustand.svelte'
+
+  // Nach dem Tod des Erzählers führt der Verwalter die Familie weiter
+  const verwalter = zustand.ich?.verwalter ?? false
 
   let zugaenge = $state<Zugang[] | null>(null)
   let geschichten = $state<GeschichteKurz[]>([])
@@ -25,15 +29,16 @@
   const frei = $derived(geschichten.filter(sichtbar).length)
 
   function sichtbar(g: GeschichteKurz) {
+    if (g.spaeter) return false
     return g.freigabe === 'familie' || (blick !== null && g.fuer.some((z) => z.id === blick?.id))
   }
 
   onMount(async () => {
     try {
-      const [z, g, f] = await Promise.all([api.zugaenge(), api.geschichten(), api.familienfragen()])
+      const [z, g] = await Promise.all([api.zugaenge(), api.geschichten()])
       zugaenge = z
       geschichten = g
-      weggelegt = f.weggelegt
+      if (!verwalter) weggelegt = (await api.familienfragen()).weggelegt
     } catch (e) {
       fehler = (e as Error).message
     }
@@ -96,8 +101,8 @@
       try {
         // Ohne PIN: wer die Nachricht abfängt, soll nicht beides haben
         await navigator.share({
-          title: 'Meine Geschichten',
-          text: `Hallo ${z.name}, hier kannst du Geschichten aus meinem Leben anhören und mir Fragen stellen.${z.pin ? ' Die PIN sage ich dir extra.' : ''}`,
+          title: verwalter ? `Geschichten von ${zustand.ich?.anzeigename}` : 'Meine Geschichten',
+          text: `Hallo ${z.name}, hier kannst du ${verwalter ? `Geschichten aus dem Leben von ${zustand.ich?.anzeigename} anhören` : 'Geschichten aus meinem Leben anhören und mir Fragen stellen'}.${z.pin ? ' Die PIN sage ich dir extra.' : ''}`,
           url
         })
         return
@@ -114,6 +119,14 @@
     }
   }
 
+  function zusatz(g: GeschichteKurz) {
+    const namen = namenText(g.fuer.map((z) => z.name))
+    // Ändern geht in der Geschichte selbst, damit hier kein Fehltipp sie schon jetzt freigibt
+    if (g.spaeter) return `nach meinem Tod für ${namen || 'alle'}`
+    if (blick) return g.freigabe === 'familie' ? 'für alle' : ''
+    return namen && `nur ${namen}`
+  }
+
   function umschalten(g: GeschichteKurz) {
     const an = !sichtbar(g)
     let fuer: number[] = []
@@ -126,12 +139,12 @@
     const freigabe = fuer.length ? 'personen' : an ? 'familie' : 'privat'
     return tun(async () => {
       const neu = await api.aendern(g.id, { freigabe, fuer })
-      geschichten = geschichten.map((x) => (x.id === g.id ? { ...x, freigabe: neu.freigabe, fuer: neu.fuer } : x))
+      geschichten = geschichten.map((x) => (x.id === g.id ? { ...x, freigabe: neu.freigabe, fuer: neu.fuer, spaeter: neu.spaeter } : x))
     })
   }
 
   async function alle(an: boolean) {
-    const rest = geschichten.filter((g) => sichtbar(g) !== an)
+    const rest = geschichten.filter((g) => !g.spaeter && sichtbar(g) !== an)
     const wer = blick ? blick.name : 'die ganze Familie'
     if (an && !confirm(`${rest.length} ${rest.length === 1 ? 'Geschichte' : 'Geschichten'} für ${wer} freigeben?`)) return
     for (const g of rest) {
@@ -152,8 +165,8 @@
 </script>
 
 <p class="leise">
-  Gib jedem in der Familie einen eigenen Link, auf Wunsch mit PIN. Damit kann man freigegebene Geschichten lesen und anhören und dir
-  Fragen stellen, aber nichts ändern.
+  Gib jedem in der Familie einen eigenen Link, auf Wunsch mit PIN. Damit kann man freigegebene Geschichten lesen und
+  anhören{verwalter ? '' : ' und dir Fragen stellen'}, aber nichts ändern.
 </p>
 
 {#snippet pinFeld()}
@@ -238,15 +251,15 @@
     </p>
     {#each geschichten as g (g.id)}
       <label class="haken">
-        <input type="checkbox" checked={sichtbar(g)} disabled={laeuft} onchange={() => umschalten(g)} />
-        <span>{g.titel} <span class="leise klein">{[g.passiert?.slice(0, 4), blick ? (g.freigabe === 'familie' ? 'für alle' : '') : g.fuer.length ? `nur ${namenText(g.fuer.map((z) => z.name))}` : ''].filter(Boolean).join(' · ')}</span></span>
+        <input type="checkbox" checked={sichtbar(g)} disabled={laeuft || g.spaeter} onchange={() => umschalten(g)} />
+        <span>{g.titel} <span class="leise klein">{[g.passiert?.slice(0, 4), zusatz(g)].filter(Boolean).join(' · ')}</span></span>
       </label>
     {:else}
       <p>Noch keine Geschichten.</p>
     {/each}
     {#if geschichten.length > 1}
       <div class="knoepfe">
-        {#if frei < geschichten.length}<button onclick={() => alle(true)} disabled={laeuft}>Alle freigeben</button>{/if}
+        {#if geschichten.some((g) => !g.spaeter && !sichtbar(g))}<button onclick={() => alle(true)} disabled={laeuft}>Alle freigeben</button>{/if}
         {#if frei}<button class="leise" onclick={() => alle(false)} disabled={laeuft}>Keine freigeben</button>{/if}
       </div>
     {/if}

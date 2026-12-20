@@ -24,6 +24,8 @@
   type Props = { id: string }
   let { id }: Props = $props()
 
+  // Mit dem Nachlass-Code angemeldet: nur lesen und freigeben
+  const verwalter = $derived(zustand.ich?.verwalter ?? false)
   let g = $state<Geschichte | null>(null)
   let fotos = $state<{ hinzufuegen: () => void } | null>(null)
   let fehler = $state('')
@@ -125,6 +127,7 @@
   let freigeben = $state(false)
   let freigabe = $state('privat')
   let fuer = $state<number[]>([])
+  let spaeter = $state(false)
 
   async function startFreigeben() {
     if (!g) return
@@ -132,6 +135,7 @@
       zugaenge = await api.zugaenge()
       freigabe = g.freigabe
       fuer = g.fuer.map((z) => z.id)
+      spaeter = g.spaeter
       freigeben = true
     } catch (e) {
       fehler = (e as Error).message
@@ -140,7 +144,7 @@
 
   async function speichernFreigabe() {
     try {
-      g = await api.aendern(id, { freigabe, fuer: $state.snapshot(fuer) })
+      g = await api.aendern(id, { freigabe, fuer: $state.snapshot(fuer), ...(verwalter ? {} : { spaeter }) })
       freigeben = false
     } catch (e) {
       fehler = (e as Error).message
@@ -215,18 +219,18 @@
       <h1>{g.titel}</h1>
       <div class="kopfzeile">
         <p class="leise">{wannText(g.passiert)}</p>
-        <button onclick={startBearbeiten}><Pencil size={16} /> Bearbeiten</button>
+        {#if !verwalter}<button onclick={startBearbeiten}><Pencil size={16} /> Bearbeiten</button>{/if}
       </div>
       {#if g.gefragt_von}<p class="frage">{g.gefragt_von} fragte: „{g.frage}“</p>
       {:else if g.frage && g.frage !== g.titel}<p class="frage">„{g.frage}“</p>{/if}
     </header>
   {/if}
 
-  <Fotos bind:this={fotos} {g} geaendert={(neu) => (g = neu)} />
+  <Fotos bind:this={fotos} {g} geaendert={verwalter ? undefined : (neu) => (g = neu)} />
 
   {#each g.aufnahmen as a (a.datei)}
     <section class="karte aufnahme">
-      <p class="leise klein">{a.von === zustand.ich?.user ? 'Erzählt' : `${a.von} erzählt`} am {datumText(a.aufgenommen)}</p>
+      <p class="leise klein">{a.von !== zustand.ich?.user ? `${a.von} erzählt` : verwalter ? `${zustand.ich?.anzeigename} erzählt` : 'Erzählt'} am {datumText(a.aufgenommen)}</p>
       {#if a.nachfrage}<p class="frage">Nachfrage: „{a.nachfrage}“</p>{/if}
       {#if a.typ === 'video'}
         <!-- svelte-ignore a11y_media_has_caption -->
@@ -247,9 +251,13 @@
         <div class="text">
           {#each absaetze(a.text) as p}<p>{p}</p>{/each}
         </div>
-        <p class="leise klein">
-          <button class="link" onclick={() => startKorrektur(a.datei, a.text ?? '')}>Text korrigieren</button>
-        </p>
+        {#if !verwalter}
+          <p class="leise klein">
+            <button class="link" onclick={() => startKorrektur(a.datei, a.text ?? '')}>Text korrigieren</button>
+          </p>
+        {/if}
+      {:else if verwalter}
+        <p class="leise klein">Zum Lesen gibt es hier nichts, nur zum Anhören.</p>
       {:else if a.abschrift === 'fehler'}
         <p class="fehler klein">
           Das Abschreiben hat nicht geklappt. Die Aufnahme selbst ist sicher.
@@ -276,7 +284,11 @@
           {#each g.tags as t (t)}<a class="chip" href="#/zeitleiste?tag={encodeURIComponent(t)}">{t}</a>{/each}
         </div>
       {/if}
-      {#if g.personen.length || g.orte.length}
+      {#if verwalter}
+        <div class="chips namen">
+          {#each [...g.personen, ...g.orte] as n, i (i)}<span class="chip">{n}</span>{/each}
+        </div>
+      {:else if g.personen.length || g.orte.length}
         <div class="chips namen">
           {#each g.personen as p (p)}<a class="chip person" href={eintragLink('personen', p)}><User size={15} /> {p}</a>{/each}
           {#each g.orte as o (o)}<a class="chip ort" href={eintragLink('orte', o)}><MapPin size={15} /> {o}</a>{/each}
@@ -288,7 +300,7 @@
   {#if !bearbeiten}
     {#if freigeben}
       <section class="karte">
-        <FreigabeWahl {zugaenge} bind:freigabe bind:fuer />
+        <FreigabeWahl {zugaenge} bind:freigabe bind:fuer bind:spaeter />
         <div class="knoepfe">
           <button class="haupt" onclick={speichernFreigabe} disabled={freigabe === 'personen' && !fuer.length}>Speichern</button>
           <button class="leise" onclick={() => (freigeben = false)}>Abbrechen</button>
@@ -296,12 +308,17 @@
       </section>
     {:else}
       <p class="sichtbar klein">
-        {#if g.freigabe === 'familie'}
-          <Users size={16} /> Alle aus der Familie können das sehen.
-        {:else if g.fuer.length}
-          <Users size={16} /> Außer dir {g.fuer.length > 1 ? 'können' : 'kann'} nur {namenText(g.fuer.map((z) => z.name))} das sehen.
+        {#if g.freigabe === 'privat'}
+          <Lock size={16} /> {verwalter ? 'Die Familie sieht das nicht.' : 'Nur du siehst das.'}
         {:else}
-          <Lock size={16} /> Nur du siehst das.
+          <Users size={16} />
+          {#if g.spaeter}
+            Nach deinem Tod {g.fuer.length === 1 ? 'kann' : 'können'} {g.fuer.length ? `nur ${namenText(g.fuer.map((z) => z.name))}` : 'alle aus der Familie'} das sehen.
+          {:else if g.fuer.length}
+            Außer dir {g.fuer.length > 1 ? 'können' : 'kann'} nur {namenText(g.fuer.map((z) => z.name))} das sehen.
+          {:else}
+            Alle aus der Familie können das sehen.
+          {/if}
         {/if}
         <button class="link" onclick={startFreigeben}>Ändern</button>
       </p>
@@ -321,18 +338,18 @@
         <button class="link" onclick={() => (ergaenzen = false)}>Abbrechen</button>
       </p>
     </section>
-  {:else}
+  {:else if !verwalter}
     <div class="knoepfe dazu">
       <button onclick={() => (ergaenzen = true)}><Mic size={18} /> Etwas ergänzen</button>
       <button onclick={() => fotos?.hinzufuegen()}><ImagePlus size={18} /> Fotos hinzufügen</button>
     </div>
   {/if}
 
-  {#if !ergaenzen && !speichert && !bearbeiten}
+  {#if !ergaenzen && !speichert && !bearbeiten && !verwalter}
     <Einladen geschichte={{ id: g.id, titel: g.titel }} geaendert={laden} />
   {/if}
 
-  {#if !ergaenzen && !speichert && !bearbeiten}
+  {#if !ergaenzen && !speichert && !bearbeiten && !verwalter}
     {#if loeschen}
       <section class="karte">
         <h2>Geschichte löschen?</h2>
@@ -351,7 +368,7 @@
   {/if}
 
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
-  <p class="leise klein mitte">Ablage: <code>{g.pfad}</code></p>
+  {#if !verwalter}<p class="leise klein mitte">Ablage: <code>{g.pfad}</code></p>{/if}
 {/if}
 
 <style>

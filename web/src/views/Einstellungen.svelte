@@ -1,6 +1,8 @@
 <script lang="ts">
   import ArchiveIcon from '@lucide/svelte/icons/archive'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
+  import Bell from '@lucide/svelte/icons/bell'
+  import ScrollText from '@lucide/svelte/icons/scroll-text'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import CircleUser from '@lucide/svelte/icons/circle-user'
   import Cpu from '@lucide/svelte/icons/cpu'
@@ -10,7 +12,9 @@
   import type { Component } from 'svelte'
   import ListChecks from '@lucide/svelte/icons/list-checks'
   import Archiv from './einstellungen/Archiv.svelte'
+  import Benachrichtigungen from './einstellungen/Benachrichtigungen.svelte'
   import Familie from './einstellungen/Familie.svelte'
+  import Nachlass from './einstellungen/Nachlass.svelte'
   import Katalog from './einstellungen/Katalog.svelte'
   import Namen from './einstellungen/Namen.svelte'
   import Profil from './einstellungen/Profil.svelte'
@@ -34,6 +38,20 @@
       text: 'Wer deine Geschichten lesen und dir Fragen stellen darf, und welche Geschichten sichtbar sind.',
       symbol: Users,
       ansicht: Familie
+    },
+    {
+      pfad: 'nachlass',
+      titel: 'Nachlass',
+      text: 'Ein Brief zum Ausdrucken, mit dem deine Familie nach deinem Tod an alles herankommt.',
+      symbol: ScrollText,
+      ansicht: Nachlass
+    },
+    {
+      pfad: 'benachrichtigungen',
+      titel: 'Benachrichtigungen',
+      text: 'Nachrichten aufs Handy, über ntfy oder einen anderen Dienst.',
+      symbol: Bell,
+      ansicht: Benachrichtigungen
     },
     {
       pfad: 'fragen',

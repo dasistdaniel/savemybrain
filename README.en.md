@@ -79,6 +79,22 @@ listen to the stories you released and send you questions, nothing else. Stories
 you release them, to everyone or to selected people. After 10 wrong PINs the access locks until you set a new one. Photos are shown
 scaled down, without embedded location.
 
+## Digital legacy
+
+Under Einstellungen → Nachlass you create a letter to print, with 12 words, a QR code and instructions.
+Whoever has it enters the words, which starts a 30-day waiting period. You are notified and can stop it
+at any time. After that, stories released for "after my death" become visible, and the holder of the
+letter can read, download and release everything, but not change or delete anything. The server only
+stores a hash of the words. The letter opens the running app; it does not help once the server is gone.
+
+## Notifications
+
+Under Einstellungen → Benachrichtigungen the app can send push messages via [ntfy](https://ntfy.sh)
+(self-hosted too) or any service supported by [Apprise](https://github.com/caronc/apprise), such as
+Gotify, Pushover, Telegram or email. Messages contain a name at most, never any content.
+
+## Deleting
+
 Deleting a story moves it to an archive first (Einstellungen → Archiv). It can be deleted for good
 after 30 days, or earlier with your password.
 

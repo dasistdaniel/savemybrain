@@ -22,6 +22,7 @@
   let zugaenge = $state<Zugang[]>([])
   let freigabe = $state('privat')
   let fuer = $state<number[]>([])
+  let spaeter = $state(false)
   const jetzt = $derived(gefragt?.text ?? (ohneFrage ? null : (frage?.text ?? null)))
 
   let aufnahme = $state<{ blob: Blob; mime: string; dauer: number; url: string } | null>(null)
@@ -81,6 +82,7 @@
     // Wer gefragt hat, wartet auf die Antwort. Ob sie auch die anderen sehen, ist eine eigene Entscheidung
     fuer = gefragt?.zugang_id ? [gefragt.zugang_id] : []
     freigabe = fuer.length ? 'personen' : 'privat'
+    spaeter = false
   }
 
   function verwerfen() {
@@ -106,6 +108,7 @@
       tags: $state.snapshot(tags),
       freigabe,
       fuer: $state.snapshot(fuer),
+      spaeter,
       familienfrage: gefragt?.id ?? null,
       fotos: [...fotos]
     }
@@ -183,7 +186,7 @@
       <p class="leise klein">Kategorie: {frage.abschnitt}. Tags vergibt der PC nach dem Abschreiben, ändern kannst du sie in der Geschichte.</p>
     {/if}
     <FotoWahl bind:fotos />
-    {#if zugaenge.length}<FreigabeWahl {zugaenge} bind:freigabe bind:fuer />{/if}
+    {#if zugaenge.length}<FreigabeWahl {zugaenge} bind:freigabe bind:fuer bind:spaeter />{/if}
     <div class="knoepfe">
       <button class="haupt" onclick={speichern} disabled={freigabe === 'personen' && !fuer.length}>Speichern</button>
       <button class="leise" onclick={verwerfen}>Verwerfen</button>

@@ -75,6 +75,12 @@
     return [...g.entries()]
   })
 
+  function fuerWen(g: GeschichteKurz) {
+    if (g.freigabe === 'privat') return ''
+    const wer = g.freigabe === 'familie' ? 'die Familie' : namenText(g.fuer.map((z) => z.name))
+    return g.spaeter ? `nach meinem Tod für ${wer}` : `für ${wer}`
+  }
+
   function monat(p: string | null) {
     return p && p.length >= 7 ? MONATE[Number(p.slice(5, 7)) - 1] : ''
   }
@@ -86,7 +92,8 @@
   <p class="leise">Lädt …</p>
 {:else if geschichten.length === 0}
   <section class="karte">
-    <p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>
+    {#if zustand.ich?.verwalter}<p>Hier gibt es keine Geschichten.</p>
+    {:else}<p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>{/if}
   </section>
 {:else}
   <input class="suche" type="search" bind:value={zustand.suche} placeholder="In allen Geschichten suchen" aria-label="In allen Geschichten suchen" maxlength="200" />
@@ -141,7 +148,7 @@
           <span>
             <span class="titel">{g.titel}</span>
             <span class="leise klein">
-              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', g.freigabe === 'familie' ? 'für die Familie' : g.fuer.length ? `für ${namenText(g.fuer.map((z) => z.name))}` : ''].filter(Boolean).join(' · ')}
+              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', fuerWen(g)].filter(Boolean).join(' · ')}
             </span>
             {#if treffer?.[g.id] && treffer[g.id].feld !== 'Titel'}
               {@const t = treffer[g.id]}

@@ -1,4 +1,12 @@
-export type Ich = { user: string; anzeigename: string; abschriften_offen: number }
+export type Ich = {
+  user: string
+  anzeigename: string
+  abschriften_offen: number
+  /** mit dem Nachlass-Code angemeldet: lesen, freigeben, herunterladen */
+  verwalter: boolean
+  /** Jemand hat den Nachlass-Code eingegeben */
+  nachlass: { frei_ab: number; frei: boolean } | null
+}
 
 export type Frage = { id: string; text: string; abschnitt: string }
 
@@ -42,7 +50,28 @@ export type Familienfrage = { id: number; name: string; text: string; erstellt: 
 export type Familienfragen = { offen: Familienfrage[]; weggelegt: Familienfrage[] }
 
 /** Wer eine Geschichte sehen darf: 'privat', 'familie' (alle) oder 'personen' (nur die in fuer) */
-export type Freigabe = { freigabe: string; fuer: { id: number; name: string }[] }
+export type Freigabe = {
+  freigabe: string
+  fuer: { id: number; name: string }[]
+  /** erst nach dem Tod des Erzählers */
+  spaeter: boolean
+}
+
+export type Nachlass = {
+  /** wann der gültige Brief erstellt wurde */
+  brief: number | null
+  warte_tage: number
+  ausgeloest: number | null
+  frei_ab: number | null
+  frei: boolean
+}
+
+/** Ziel für Benachrichtigungen; alles: nicht nur beim Nachlass-Code */
+export type PushZiel = { id: number; dienst: string; adresse: string; alles: boolean; fehler: boolean }
+
+export function tagText(sekunden: number) {
+  return new Date(sekunden * 1000).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+}
 
 export function namenText(namen: string[]) {
   return namen.length < 2 ? (namen[0] ?? '') : `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`
@@ -64,7 +93,7 @@ export type FamilieGeschichte = {
   aufnahmen: Omit<Aufnahme, 'abschrift'>[]
   fotos: FamilieFoto[]
 }
-export type FamilieZugang = { von: string; name: string; pin: boolean; angemeldet: boolean }
+export type FamilieZugang = { von: string; name: string; pin: boolean; angemeldet: boolean; fragen: boolean }
 export type EigeneFrage = { id: number; text: string; erstellt: number; geschichte_id: string | null; titel: string | null }
 
 export function familienLink(token: string) {
@@ -233,9 +262,22 @@ export const api = {
     tags: string[]
     freigabe: string
     fuer: number[]
+    spaeter: boolean
     familienfrage: number | null
   }) =>
     anfrage<Geschichte>('POST', '/api/geschichten', d),
+  nachlass: () => anfrage<Nachlass>('GET', '/api/nachlass'),
+  nachlassBrief: (passwort: string) =>
+    anfrage<{ woerter: string[]; stand: Nachlass }>('POST', '/api/nachlass/brief', { passwort }),
+  nachlassUngueltig: () => anfrage<Nachlass>('POST', '/api/nachlass/ungueltig'),
+  nachlassStoppen: () => anfrage<Nachlass>('POST', '/api/nachlass/stoppen'),
+  nachlassCode: (woerter: string) =>
+    anfrage<{ von: string; frei: boolean; frei_ab: number }>('POST', '/api/nachlass/code', { woerter }),
+  push: () => anfrage<PushZiel[]>('GET', '/api/push'),
+  pushAnlegen: (d: { server?: string; thema?: string; token?: string; adresse?: string; alles: boolean }) =>
+    anfrage<PushZiel>('POST', '/api/push', d),
+  pushTesten: (id: number) => anfrage<PushZiel>('POST', `/api/push/${id}/testen`),
+  pushEntfernen: (id: number) => anfrage('DELETE', `/api/push/${id}`),
   zugaenge: () => anfrage<Zugang[]>('GET', '/api/zugaenge'),
   zugangAnlegen: (name: string, pin: string) => anfrage<Zugang>('POST', '/api/zugaenge', { name, pin }),
   zugangNeuePin: (id: number, pin: string) => anfrage<Zugang>('POST', `/api/zugaenge/${id}/pin`, { pin }),
@@ -276,7 +318,7 @@ export const api = {
     }),
   aendern: (
     id: string,
-    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'kategorie' | 'tags' | 'nur_zuhause'>> & { freigabe?: string; fuer?: number[] }
+    d: Partial<Pick<Geschichte, 'titel' | 'passiert' | 'orte' | 'personen' | 'kategorie' | 'tags' | 'nur_zuhause'>> & { freigabe?: string; fuer?: number[]; spaeter?: boolean }
   ) =>
     anfrage<Geschichte>('PATCH', `/api/geschichten/${id}`, d),
   aufnahmeDazu: (id: string, upload_id: string) =>

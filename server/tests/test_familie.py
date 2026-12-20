@@ -52,7 +52,7 @@ def test_pin_und_link(angemeldet, client):
         assert angemeldet.post("/api/zugaenge", json=dict(name="X", pin=schlecht)).status_code == 422, schlecht
     gast = TestClient(client.app)
     link = f"/api/familie/zugang/{z['token']}"
-    assert gast.get(link).json() == dict(von="Anna", name="Lisa", pin=True, angemeldet=False)
+    assert gast.get(link).json() == dict(von="Anna", name="Lisa", pin=True, angemeldet=False, fragen=True)
     assert gast.get("/api/familie/zugang/falsch-falsch-falsch-falsch").status_code == 404
     for falsch in (dict(pin="0815"), dict(pin=""), {}):
         assert gast.post(f"{link}/anmelden", json=falsch).status_code == 403
@@ -108,7 +108,7 @@ def test_ohne_pin(angemeldet, client):
 def test_nur_freigegebenes_ist_sichtbar(angemeldet, lisa):
     c = angemeldet
     frei, geheim = _geschichte(c, "Sommer", freigabe="familie"), _geschichte(c, "Geheimnis")
-    spaeter = _geschichte(c, "Testament", freigabe="nach-meinem-tod")
+    spaeter = _geschichte(c, "Testament", freigabe="familie", spaeter=True)
     fotos = [_foto(c, g["id"]) for g in (frei, geheim, spaeter)]
     assert [g["titel"] for g in lisa.get("/api/familie/geschichten").json()] == ["Sommer"]
     for g, foto in zip((geheim, spaeter), fotos[1:]):
@@ -227,7 +227,7 @@ def test_familie_kommt_nirgends_sonst_hin(angemeldet, client, lisa):
     g = _geschichte(angemeldet, "Sommer", freigabe="familie")
     sitzung = lisa.cookies.get("smb_familie")
     assert sitzung
-    offen = {"/api/anmelden", "/api/abmelden", "/api/einrichtung"}
+    offen = {"/api/anmelden", "/api/abmelden", "/api/einrichtung", "/api/nachlass/code"}
     geprueft = 0
     for methode, pfade in client.get("/openapi.json").json()["paths"].items():
         pfad = methode

@@ -2,9 +2,10 @@
   import { onMount } from 'svelte'
   import CalendarDays from '@lucide/svelte/icons/calendar-days'
   import Mic from '@lucide/svelte/icons/mic'
+  import Download from '@lucide/svelte/icons/download'
   import Settings from '@lucide/svelte/icons/settings'
   import Users from '@lucide/svelte/icons/users'
-  import { api, wennAbgemeldet } from './lib/api'
+  import { api, tagText, wennAbgemeldet } from './lib/api'
   import { zustand } from './lib/zustand.svelte'
   import Anmelden from './views/Anmelden.svelte'
   import Einrichtung from './views/Einrichtung.svelte'
@@ -16,6 +17,8 @@
   import Eintrag from './views/Eintrag.svelte'
   import Familie from './views/Familie.svelte'
   import Gast from './views/Gast.svelte'
+  import Nachlass from './views/Nachlass.svelte'
+  import FamilieVerwalten from './views/einstellungen/Familie.svelte'
   import type { VerzeichnisArt } from './lib/api'
 
   wennAbgemeldet(() => (zustand.ich = null))
@@ -40,6 +43,10 @@
   // #/f/<token>, #/f/<token>/fragen, #/f/<token>/geschichte/<id>
   const familie = $derived(zustand.route.match(/^#\/f\/([\w-]+)(?:\/(.*))?$/))
 
+  // #/nachlass und #/nachlass/<die 12 Wörter>, so steht es im QR-Code des Briefs
+  const nachlass = $derived(zustand.route.match(/^#\/nachlass(?:\/(.*))?$/))
+  const verwalter = $derived(zustand.ich?.verwalter ?? false)
+
   // #/personen, #/orte und #/personen/<name>
   const verzeichnis = $derived.by(() => {
     const m = zustand.route.match(/^#\/(personen|orte)(?:\/(.+))?$/)
@@ -51,7 +58,16 @@
     return { art: m[1] as VerzeichnisArt, name }
   })
 
-  const ziele = $derived([
+  const ziele = $derived(verwalter ? [
+    {
+      ziel: '#/zeitleiste',
+      name: 'Geschichten',
+      symbol: CalendarDays,
+      aktiv: einstellung === null && !nachlass
+    },
+    { ziel: '#/einstellungen/familie', name: 'Familie', symbol: Users, aktiv: einstellung !== null },
+    { ziel: '#/nachlass', name: 'Sichern', symbol: Download, aktiv: nachlass !== null }
+  ] : [
     { ziel: '#/', name: 'Heute', symbol: Mic, aktiv: zustand.route === '#/' },
     {
       ziel: '#/zeitleiste',
@@ -63,13 +79,25 @@
     { ziel: '#/einstellungen', name: 'Einstellungen', symbol: Settings, aktiv: einstellung !== null }
   ])
 
+  let stoppFehler = $state('')
+
+  async function stoppen() {
+    stoppFehler = ''
+    try {
+      await api.nachlassStoppen()
+      if (zustand.ich) zustand.ich.nachlass = null
+    } catch (e) {
+      stoppFehler = 'Das hat nicht geklappt: ' + (e as Error).message
+    }
+  }
+
   async function abmelden() {
     await api.abmelden()
     zustand.ich = null
   }
 </script>
 
-<main class:mit-nav={zustand.ich && !gastToken && !familie}>
+<main class:mit-nav={zustand.ich && !gastToken && !familie && (!nachlass || verwalter)}>
   {#if gastToken}
     <!-- Einladungslink: ohne Anmeldung, auch wenn jemand angemeldet ist -->
     {#key gastToken}<Gast token={gastToken} />{/key}
@@ -78,13 +106,15 @@
     {#key familie[1]}<Familie token={familie[1]} unterseite={familie[2] ?? ''} />{/key}
   {:else if !zustand.geprueft}
     <p class="leise mitte">…</p>
+  {:else if nachlass && !verwalter}
+    <Nachlass woerter={nachlass[1] ?? ''} />
   {:else if !zustand.ich && zustand.einrichtung}
     <Einrichtung />
   {:else if !zustand.ich}
     <Anmelden />
   {:else}
     {#if !zustand.nimmtAuf}
-      <nav aria-label="Hauptnavigation">
+      <nav aria-label="Hauptnavigation" style:--ziele={ziele.length}>
         {#each ziele as z (z.ziel)}
           <a href={z.ziel} class:aktiv={z.aktiv} aria-current={z.aktiv ? 'page' : undefined}>
             <z.symbol size={22} strokeWidth={z.aktiv ? 2.4 : 1.8} aria-hidden="true" />
@@ -92,9 +122,33 @@
           </a>
         {/each}
       </nav>
+      {#if zustand.ich.nachlass && !verwalter}
+        <section class="karte alarm" role="alert">
+          <h2>Jemand hat deinen Nachlass-Code eingegeben</h2>
+          <p>
+            {#if zustand.ich.nachlass.frei}
+              Die Wartezeit ist um, dein Archiv ist geöffnet. Du kannst das immer noch stoppen.
+            {:else}
+              Am {tagText(zustand.ich.nachlass.frei_ab)} öffnet sich dein Archiv. Wenn das nicht gewollt ist, stopp es hier.
+            {/if}
+          </p>
+          <button class="haupt" onclick={stoppen}>Stoppen</button>
+          {#if stoppFehler}<p class="fehler">{stoppFehler}</p>{/if}
+        </section>
+      {/if}
     {/if}
     {#if geschichteId}
       {#key geschichteId}<Geschichte id={geschichteId} />{/key}
+    {:else if verwalter}
+      {#if nachlass}
+        <Nachlass woerter="" />
+        <p class="mitte"><button class="link" onclick={abmelden}>Abmelden</button></p>
+      {:else if einstellung !== null}
+        <h1>Familie</h1>
+        <FamilieVerwalten />
+      {:else}
+        <Zeitleiste />
+      {/if}
     {:else if verzeichnis?.name}
       <Eintrag art={verzeichnis.art} name={verzeichnis.name} />
     {:else if verzeichnis}
@@ -111,12 +165,18 @@
 </main>
 
 <style>
+  .alarm {
+    border: 3px solid var(--rot);
+  }
+  .alarm h2 {
+    margin-top: 0;
+  }
   nav {
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(var(--ziele), 1fr);
     background: var(--karte);
     border-top: 1px solid var(--linie);
     padding-bottom: env(safe-area-inset-bottom);

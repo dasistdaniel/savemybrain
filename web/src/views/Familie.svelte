@@ -90,7 +90,7 @@
       const id = gid
       g = null
       api.familie.geschichte(id).then((x) => id === gid && (g = x), gescheitert)
-    } else if (beiFragen) {
+    } else if (beiFragen && zugang.fragen) {
       gestellt = false
       api.familie.fragen().then((x) => (fragen = x), gescheitert)
     } else {
@@ -189,7 +189,7 @@
       {#if g.kategorie}<span class="chip kategorie">{g.kategorie}</span>{/if}
       {#each [...new Set([...g.tags, ...g.personen, ...g.orte])] as t (t)}<span class="chip">{t}</span>{/each}
     </div>
-    <p class="mitte nachhaken"><a class="knopf" href="{basis}/fragen">{zugang.von} etwas fragen</a></p>
+    {#if zugang.fragen}<p class="mitte nachhaken"><a class="knopf" href="{basis}/fragen">{zugang.von} etwas fragen</a></p>{/if}
   {:else if fehler}
     <p class="fehler">{fehler}</p>
   {:else}
@@ -197,11 +197,11 @@
   {/if}
 {:else}
   <h1>Geschichten von {zugang.von}</h1>
-  <nav class="reiter" aria-label="Bereich">
+  {#if zugang.fragen}<nav class="reiter" aria-label="Bereich">
     <a href={basis} class:an={!beiFragen} aria-current={!beiFragen ? 'page' : undefined}>Geschichten</a>
     <a href="{basis}/fragen" class:an={beiFragen} aria-current={beiFragen ? 'page' : undefined}>Etwas fragen</a>
-  </nav>
-  {#if beiFragen}
+  </nav>{/if}
+  {#if beiFragen && zugang.fragen}
     <form class="karte" onsubmit={fragenStellen}>
       <label>
         Was möchtest du von {zugang.von} wissen?
@@ -226,7 +226,7 @@
   {:else if !liste.length}
     <section class="karte">
       <p>Hier ist noch nichts zu sehen. Sobald {zugang.von} eine Geschichte freigibt, steht sie hier.</p>
-      <p>Du kannst aber schon <a href="{basis}/fragen">etwas fragen</a>.</p>
+      {#if zugang.fragen}<p>Du kannst aber schon <a href="{basis}/fragen">etwas fragen</a>.</p>{/if}
     </section>
   {:else}
     {#if liste.length > 3}

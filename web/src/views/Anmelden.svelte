@@ -34,6 +34,7 @@
     <button class="haupt" disabled={laeuft}>Anmelden</button>
     {#if fehler}<p class="fehler">{fehler}</p>{/if}
   </form>
+  <p class="leise klein nachlass"><a href="#/nachlass">Ich habe einen Nachlassbrief mit 12 Wörtern</a></p>
 </section>
 
 <style>
@@ -50,6 +51,9 @@
   }
   .anmelden {
     padding: 1.2rem 0.4rem;
+  }
+  .nachlass {
+    margin-top: 2.5rem;
   }
   form {
     display: flex;

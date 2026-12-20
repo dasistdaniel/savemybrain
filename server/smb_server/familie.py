@@ -1,7 +1,8 @@
 """Lesezugang für die Familie: ein Link pro Person, auf Wunsch mit PIN.
 
 Wer sich damit anmeldet, kann freigegebene Geschichten ansehen und Fragen stellen, sonst nichts.
-Freigegeben ist eine Geschichte für alle (`freigabe: familie`) oder für einzelne (`freigabe: personen`). Die Sitzung hat ein eigenes Cookie und gilt nur für die Adressen unter /api/familie/.
+Freigegeben ist eine Geschichte für alle (`freigabe: familie`) oder für einzelne (`freigabe: personen`).
+`freigabe: nach-meinem-tod` gilt erst nach der Wartezeit des Nachlass-Codes, siehe nachlass.py. Die Sitzung hat ein eigenes Cookie und gilt nur für die Adressen unter /api/familie/.
 """
 
 from __future__ import annotations
@@ -22,16 +23,17 @@ from smb_shared import StoryFile
 from smb_shared.archive import fotos_von, freigegeben_fuer, tags_aufraeumen
 from smb_shared.verzeichnis import namen_liste
 
-from . import auth, fotos, suche
+from . import auth, fotos, nachlass, push, suche
 from .config import Settings
 from .db import DB
 from .konto import Konto
 
 COOKIE = "smb_familie"
-# Was ein Zugang sehen darf; erwartet die Geschichte als g und die Kennung des Zugangs
+# Was ein Zugang sehen darf; erwartet die Geschichte als g und danach die Werte aus frei_werte()
 FREI_SQL = (
-    "(g.freigabe='familie' OR (g.freigabe='personen' "
-    "AND EXISTS (SELECT 1 FROM json_each(g.freigegeben_fuer) WHERE value=?)))"
+    "(g.freigabe='familie' OR ((g.freigabe='personen' OR (? AND g.freigabe='nach-meinem-tod')) "
+    "AND ((g.freigabe!='personen' AND g.freigegeben_fuer='[]') "
+    "OR EXISTS (SELECT 1 FROM json_each(g.freigegeben_fuer) WHERE value=?))))"
 )
 # Danach ist der Zugang zu, bis der Erzähler eine neue PIN vergibt. Bremst auch Raten über Wochen
 MAX_FALSCHE_PIN = 10
@@ -85,12 +87,21 @@ def _zugaenge(db: DB, user: str) -> list:
 def freigabe_lesen(db: DB, user: str) -> Callable[[str | None, list[str]], dict]:
     """Macht aus Freigabe und Kennungen die Angaben für die Oberfläche. Entfernte Zugänge fallen weg."""
     alle = [(kennung(z["token"]), {"id": z["id"], "name": z["name"]}) for z in _zugaenge(db, user)]
+    tot = nachlass.eingetreten(db, user)
 
     def lesen(freigabe: str | None, kennungen: list[str]) -> dict:
-        fuer = [z for k, z in alle if k in kennungen] if freigabe == "personen" else []
+        fuer = [z for k, z in alle if k in kennungen]
+        spaeter = freigabe == "nach-meinem-tod"
+        if spaeter:
+            freigabe = "personen" if kennungen else "familie"
         if freigabe == "personen" and not fuer:
             freigabe = "privat"
-        return {"freigabe": freigabe or "privat", "fuer": fuer}
+        return {
+            "freigabe": freigabe or "privat",
+            "fuer": fuer if freigabe == "personen" else [],
+            # erst nach dem Tod; danach ist es eine gewöhnliche Freigabe
+            "spaeter": spaeter and not tot and freigabe != "privat",
+        }
 
     return lesen
 
@@ -231,7 +242,8 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
             angemeldet = zugang_von(request)["id"] == z["id"]
         except HTTPException:
             angemeldet = False
-        return {"von": konto.anzeigename, "name": z["name"], "pin": bool(z["pin_hash"]), "angemeldet": angemeldet}
+        return {"von": konto.anzeigename, "name": z["name"], "pin": bool(z["pin_hash"]), "angemeldet": angemeldet,
+                "fragen": not nachlass.eingetreten(db, z["user"])}
 
     @r.post("/api/familie/zugang/{token}/anmelden")
     def familie_anmelden(token: str, daten: Pin, request: Request, response: Response):
@@ -257,10 +269,16 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
 
     # --- Für die Familie: lesen ---------------------------------------------------
 
+    def frei_werte(z) -> tuple:
+        return nachlass.eingetreten(db, z["user"]), kennung(z["token"])
+
     def finde_frei(gid: str, z) -> tuple[Path, StoryFile]:
         """Nur für diesen Zugang freigegebene Geschichten. Andere sehen aus wie nicht vorhandene."""
         ordner, sf = h.finde(gid, z["user"])
-        if sf.meta.get("freigabe") != "familie" and kennung(z["token"]) not in freigegeben_fuer(sf.meta):
+        freigabe, fuer = sf.meta.get("freigabe"), freigegeben_fuer(sf.meta)
+        if freigabe == "nach-meinem-tod" and nachlass.eingetreten(db, z["user"]):
+            freigabe = "personen" if fuer else "familie"
+        if freigabe != "familie" and not (freigabe == "personen" and kennung(z["token"]) in fuer):
             raise HTTPException(404, "Geschichte nicht gefunden")
         return ordner, sf
 
@@ -281,7 +299,7 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
             for g in db.all(
                 f"SELECT id, titel, passiert, kategorie, titelbild FROM geschichten g WHERE user=? AND {FREI_SQL} "
                 "ORDER BY passiert IS NULL, passiert, erstellt",
-                z["user"], kennung(z["token"]),
+                z["user"], *frei_werte(z),
             )
         ]
 
@@ -290,7 +308,7 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
         gesucht = suche.woerter(daten.text)
         raus = {}
         for g in db.all(
-            f"SELECT id, suchfelder FROM geschichten g WHERE user=? AND {FREI_SQL}", z["user"], kennung(z["token"])
+            f"SELECT id, suchfelder FROM geschichten g WHERE user=? AND {FREI_SQL}", z["user"], *frei_werte(z)
         ):
             if t := suche.treffer(json.loads(g["suchfelder"]), gesucht):
                 raus[g["id"]] = t
@@ -377,12 +395,14 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
                 "SELECT f.id, f.text, f.erstellt, g.id AS geschichte_id, g.titel FROM familienfragen f "
                 f"LEFT JOIN geschichten g ON g.id=f.geschichte_id AND g.user=f.user AND {FREI_SQL} "
                 "WHERE f.zugang_id=? ORDER BY f.erstellt DESC, f.id DESC",
-                kennung(z["token"]), z["id"],
+                *frei_werte(z), z["id"],
             )
         ]
 
     @r.post("/api/familie/fragen", status_code=201)
     def familie_fragt(daten: Frage, z=Depends(zugang_von)):
+        if nachlass.eingetreten(db, z["user"]):
+            raise HTTPException(410, f"{konto.anzeigename} kann keine Fragen mehr beantworten.")
         text = " ".join(daten.text.split())
         if len(text) < 3:
             raise HTTPException(422, "Die Frage ist leer.")
@@ -395,6 +415,7 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
             "INSERT INTO familienfragen (user, zugang_id, name, text) VALUES (?,?,?,?)",
             z["user"], z["id"], z["name"], text,
         )
+        push.im_hintergrund(push.senden, db, z["user"], "Neue Frage", f"{z['name']} hat dir in SaveMyBrain eine Frage gestellt.")
         return familie_fragen(z)
 
     return r

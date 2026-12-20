@@ -22,6 +22,7 @@ import datetime as dt
 import hashlib
 import re
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 
 DATEI = "fragen.md"
@@ -80,15 +81,27 @@ def kategorien(fragen: list[Frage]) -> list[str]:
     return namen
 
 
+def gemischt(fragen: list[Frage], tag: dt.date) -> list[Frage]:
+    """Jeden Tag eine andere, am selben Tag gleiche Reihenfolge.
+
+    Reihum eine Frage aus jedem Abschnitt, damit nicht viele zum selben Thema aufeinander folgen.
+    """
+
+    def los(text: str) -> str:
+        return hashlib.sha256(f"{tag.isoformat()} {text}".encode()).hexdigest()
+
+    abschnitte: dict[str, list[Frage]] = {}
+    for f in sorted(fragen, key=lambda f: los(f.text)):
+        abschnitte.setdefault(f.abschnitt, []).append(f)
+    stapel = [abschnitte[name] for name in sorted(abschnitte, key=los)]
+    return [f for runde in zip_longest(*stapel) for f in runde if f is not None]
+
+
 def frage_des_tages(offen: list[Frage], tag: dt.date, ueberspringen: int = 0) -> Frage | None:
     if not offen:
         return None
-    vorab = [f for f in offen if f.zuerst]
-    if vorab and ueberspringen == 0:
-        return vorab[0]
-    rest = [f for f in offen if not f.zuerst] or offen
-    start = int(hashlib.sha256(tag.isoformat().encode()).hexdigest(), 16)
-    return rest[(start + ueberspringen) % len(rest)]
+    reihe = [f for f in offen if f.zuerst] + gemischt([f for f in offen if not f.zuerst], tag)
+    return reihe[ueberspringen % len(reihe)]
 
 
 # --- Eigener Katalog -------------------------------------------------------------

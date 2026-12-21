@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#26337a"/>
+  <!-- Blau wie die Farbe „flaeche“ in app.css, hell und dunkel -->
+  <style>.grund { fill: #26337a } @media (prefers-color-scheme: dark) { .grund { fill: #2f3f94 } }</style>
+  <rect width="512" height="512" rx="96" class="grund"/>
   <rect x="206" y="112" width="100" height="180" rx="50" fill="#ffb938"/>
   <path d="M156 250a100 100 0 0 0 200 0" fill="none" stroke="#ffb938" stroke-width="28" stroke-linecap="round"/>
   <line x1="256" y1="350" x2="256" y2="400" stroke="#ffb938" stroke-width="28" stroke-linecap="round"/>

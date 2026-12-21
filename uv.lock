@@ -1107,7 +1107,7 @@ wheels = [
 
 [[package]]
 name = "savemybrain"
-version = "0.5.0"
+version = "0.5.1"
 source = { virtual = "." }
 dependencies = [
     { name = "savemybrain-server" },
@@ -1136,7 +1136,7 @@ dev = [
 
 [[package]]
 name = "savemybrain-server"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "server" }
 dependencies = [
     { name = "apprise" },
@@ -1157,7 +1157,7 @@ requires-dist = [
 
 [[package]]
 name = "savemybrain-shared"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "shared" }
 dependencies = [
     { name = "pyyaml" },
@@ -1168,7 +1168,7 @@ requires-dist = [{ name = "pyyaml", specifier = ">=6" }]
 
 [[package]]
 name = "savemybrain-worker"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "worker" }
 dependencies = [
     { name = "httpx" },

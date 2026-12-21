@@ -2,9 +2,13 @@
 
 *[Deutsche Fassung](README.md)*
 
-A self-hosted memory archive: record stories from your own life, have them transcribed, and keep
-them for your family. Every day there is one question; you answer with a voice or video recording.
-The app does the rest: transcription, categories, people and places.
+You always mean to write down the old stories some day, and then you never do. SaveMyBrain asks you
+one question a day, about your childhood for example, and you simply answer by voice or video. The app
+transcribes it and sorts it by year, people and places.
+
+Your family can read and listen to whatever you share, and ask you questions of their own. Some
+stories you can hold back until after your death. And later your children will have not just the text,
+but your voice as well.
 
 Everything runs at home. The archive is a plain folder of Markdown files plus the original
 recordings, readable without the app, still readable in 30 years.

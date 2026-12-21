@@ -2,9 +2,13 @@
 
 *[English version](README.en.md)*
 
-Erinnerungsarchiv: Geschichten aus dem eigenen Leben aufnehmen, abschreiben lassen und für die
-Familie bewahren. Jeden Tag eine Frage, eine Sprach- oder Videoaufnahme als Antwort; den Rest
-macht die App: Abschrift, Einordnung, Menschen und Orte.
+Man nimmt sich immer vor, die alten Geschichten mal aufzuschreiben, und macht es dann nie.
+SaveMyBrain stellt dir jeden Tag eine Frage, etwa zu deiner Kindheit, und du antwortest einfach per
+Sprache oder Video. Die App schreibt es ab und sortiert es nach Jahren, Menschen und Orten.
+
+Deine Familie kann lesen und anhören, was du freigibst, und dir selbst Fragen stellen. Manches kannst
+du auch erst für die Zeit nach deinem Tod freigeben. Und deine Kinder haben später nicht nur den Text,
+sondern auch deine Stimme.
 
 Alles läuft bei dir zu Hause. Das Archiv ist ein normaler Ordner mit Markdown-Dateien und den
 Originalaufnahmen, lesbar auch ohne die App, auch in 30 Jahren.

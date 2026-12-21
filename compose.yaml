@@ -3,7 +3,7 @@
 #   docker compose up -d
 #   docker compose logs app       (zeigt den Einrichtungscode)
 #
-# Fertige Images von ghcr.io; eine bestimmte Version mit SMB_VERSION=0.5.1 in der .env.
+# Fertige Images von ghcr.io; eine bestimmte Version mit SMB_VERSION=0.5.2 in der .env.
 #
 # Zusätze, einzuschalten mit COMPOSE_FILE in der .env:
 #   compose.gpu.yaml      NVIDIA-Grafikkarte

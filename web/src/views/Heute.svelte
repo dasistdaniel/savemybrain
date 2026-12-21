@@ -228,6 +228,7 @@
   {#if !zustand.nimmtAuf && familie?.offen.some((f) => f.id !== gefragt?.id)}
     <section>
       <h2>Fragen aus der Familie</h2>
+      <div class="familienfragen">
       {#each familie.offen.filter((f) => f.id !== gefragt?.id) as f (f.id)}
         <div class="karte familienfrage">
           <p class="leise klein">{f.name} fragt</p>
@@ -238,6 +239,7 @@
           </div>
         </div>
       {/each}
+      </div>
     </section>
   {/if}
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
@@ -259,6 +261,26 @@
   }
   .stand {
     margin: 1.5rem 0 2rem;
+  }
+  @media (min-width: 1000px) {
+    .karte {
+      max-width: 46rem;
+    }
+    .buehne {
+      padding: 4rem 4rem 6.5rem;
+    }
+    .buehne h1 {
+      font-size: 2.6rem;
+      max-width: 22em;
+    }
+    .familienfragen {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+      gap: 1rem;
+    }
+    .familienfrage {
+      margin: 0;
+    }
   }
   .warnung {
     border: 2px solid var(--gelb);

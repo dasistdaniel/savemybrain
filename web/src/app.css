@@ -18,6 +18,7 @@
   --gelb: #d99a1c;
   --erzaehlschrift: 'Literata Variable', Georgia, 'Noto Serif', serif;
   --navhoehe: 4rem;
+  --leiste: 14rem;
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px;
@@ -351,6 +352,38 @@ button.chip.an {
     margin: 0 0 0;
     padding: 2rem 2rem 2rem;
     border-radius: 24px;
+  }
+}
+
+/* Großer Bildschirm: Navigation als Leiste links (App.svelte), der Inhalt bekommt den Rest */
+@media (min-width: 1000px) {
+  main.mit-nav {
+    --inhalt: 46rem;
+    --rand: max(2.5rem, (100% - var(--leiste) - var(--inhalt)) / 2);
+    max-width: none;
+    padding: 2.5rem var(--rand) 4rem calc(var(--leiste) + var(--rand));
+  }
+  main.mit-nav > h1 {
+    font-size: 2.1rem;
+  }
+}
+
+/* Ab hier ist Platz für zwei Spalten: links der Inhalt, im aside das Drumherum */
+@media (min-width: 1200px) {
+  main.mit-nav {
+    --inhalt: 66rem;
+  }
+  .spalten {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 0 3rem;
+    align-items: start;
+  }
+}
+
+@media (hover: hover) {
+  a.eintrag:hover {
+    box-shadow: 0 0 0 2px var(--linie);
   }
 }
 

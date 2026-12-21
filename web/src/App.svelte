@@ -115,6 +115,7 @@
   {:else}
     {#if !zustand.nimmtAuf}
       <nav aria-label="Hauptnavigation" style:--ziele={ziele.length}>
+        <p class="marke">SaveMyBrain</p>
         {#each ziele as z (z.ziel)}
           <a href={z.ziel} class:aktiv={z.aktiv} aria-current={z.aktiv ? 'page' : undefined}>
             <z.symbol size={22} strokeWidth={z.aktiv ? 2.4 : 1.8} aria-hidden="true" />
@@ -215,6 +216,43 @@
       height: 2.75rem;
       font-size: 0.95rem;
       border-radius: 12px;
+    }
+    nav a.aktiv {
+      background: var(--karte-2);
+    }
+  }
+  .marke {
+    display: none;
+  }
+  @media (min-width: 1000px) {
+    nav {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--leiste);
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      margin: 0;
+      padding: 2.4rem 0.9rem;
+      background: var(--karte);
+      border-right: 1px solid var(--linie);
+    }
+    .marke {
+      display: block;
+      padding: 0 0.9rem;
+      margin: 0 0 1.4rem;
+      font-family: var(--erzaehlschrift);
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    nav a {
+      justify-content: flex-start;
+      gap: 0.8rem;
+      padding: 0 0.9rem;
+      font-size: 1rem;
+    }
+    nav a:hover {
+      background: var(--hintergrund);
     }
     nav a.aktiv {
       background: var(--karte-2);

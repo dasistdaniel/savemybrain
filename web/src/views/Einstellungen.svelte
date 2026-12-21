@@ -10,6 +10,7 @@
   import UserPlus from '@lucide/svelte/icons/user-plus'
   import Users from '@lucide/svelte/icons/users'
   import type { Component } from 'svelte'
+  import { zustand } from '../lib/zustand.svelte'
   import ListChecks from '@lucide/svelte/icons/list-checks'
   import Archiv from './einstellungen/Archiv.svelte'
   import Benachrichtigungen from './einstellungen/Benachrichtigungen.svelte'
@@ -96,14 +97,9 @@
   const punkt = $derived(PUNKTE.find((p) => p.pfad === unterpunkt) ?? null)
 </script>
 
-{#if punkt}
-  <a class="zurueck" href="#/einstellungen"><ArrowLeft size={18} /> Einstellungen</a>
-  <h1>{punkt.titel}</h1>
-  <punkt.ansicht />
-{:else}
-  <h1>Einstellungen</h1>
+{#snippet liste()}
   {#each PUNKTE as p (p.pfad)}
-    <a class="zeile" href="#/einstellungen/{p.pfad}">
+    <a class="zeile" class:an={p === punkt} href="#/einstellungen/{p.pfad}" aria-current={p === punkt ? 'page' : undefined}>
       <p.symbol size={22} strokeWidth={1.8} aria-hidden="true" />
       <span class="name">
         <span class="titel">{p.titel}</span>
@@ -112,6 +108,23 @@
       <ChevronRight size={20} aria-hidden="true" />
     </a>
   {/each}
+{/snippet}
+
+{#if punkt}
+  <div class="neben" class:allein={zustand.nimmtAuf}>
+    <!-- Nur auf großen Bildschirmen. Fehlt, solange etwas offen ist, das beim Weggehen verloren wäre -->
+    {#if !zustand.nimmtAuf}
+      <nav class="auswahl nicht-drucken" aria-label="Einstellungen">{@render liste()}</nav>
+    {/if}
+    <div class="punkt">
+      <a class="zurueck" href="#/einstellungen"><ArrowLeft size={18} /> Einstellungen</a>
+      <h1>{punkt.titel}</h1>
+      <punkt.ansicht />
+    </div>
+  </div>
+{:else}
+  <h1>Einstellungen</h1>
+  <div class="uebersicht">{@render liste()}</div>
 {/if}
 
 <style>
@@ -133,5 +146,56 @@
   .titel {
     font-weight: 600;
     color: var(--text);
+  }
+  .auswahl {
+    display: none;
+  }
+  @media (min-width: 1200px) {
+    .uebersicht {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 3rem;
+      margin-bottom: 2rem;
+    }
+    .neben:not(.allein) {
+      display: grid;
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: 0 3rem;
+      align-items: start;
+    }
+    .neben:not(.allein) .zurueck {
+      display: none;
+    }
+    .punkt {
+      max-width: 46rem;
+    }
+    .allein .punkt {
+      margin-inline: auto;
+    }
+    .auswahl {
+      display: block;
+      position: sticky;
+      top: 2rem;
+    }
+    .auswahl .zeile {
+      padding: 0.6rem 0.8rem;
+      border: 0;
+      border-radius: 12px;
+      gap: 0.8rem;
+    }
+    .auswahl .zeile.an,
+    .auswahl .zeile:hover {
+      background: var(--karte-2);
+    }
+    .auswahl .leise,
+    .auswahl .zeile > :global(svg:last-child) {
+      display: none;
+    }
+  }
+  @media (hover: hover) {
+    .uebersicht .zeile:hover .titel {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
   }
 </style>

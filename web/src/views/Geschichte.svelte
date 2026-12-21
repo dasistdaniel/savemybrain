@@ -198,6 +198,8 @@
 {#if fehler && !g}
   <p class="fehler">{fehler}</p>
 {:else if g}
+  <div class="spalten">
+  <div>
   {#if bearbeiten}
     <section class="karte">
       <label>Titel <input bind:value={neuTitel} maxlength="200" /></label>
@@ -276,6 +278,8 @@
     </section>
   {/each}
 
+  </div>
+  <aside>
   {#if !bearbeiten}
     <div class="einordnung">
       {#if g.kategorie || g.tags.length}
@@ -369,6 +373,8 @@
 
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
   {#if !verwalter}<p class="leise klein mitte">Ablage: <code>{g.pfad}</code></p>{/if}
+  </aside>
+  </div>
 {/if}
 
 <style>
@@ -423,5 +429,25 @@
   code {
     font-size: 0.8rem;
     word-break: break-all;
+  }
+  @media (min-width: 1200px) {
+    header h1 {
+      font-size: 2.4rem;
+    }
+    aside {
+      padding-top: 0.8rem;
+    }
+    .einordnung {
+      margin-top: 0;
+    }
+    .dazu button {
+      width: 100%;
+    }
+    aside .mitte {
+      text-align: left;
+    }
+    .aufnahme {
+      padding: 1.6rem 1.8rem;
+    }
   }
 </style>

@@ -96,20 +96,25 @@
     {:else}<p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>{/if}
   </section>
 {:else}
+  {@const mitFilter = kategorien.length > 0 || haeufigeTags.length > 0}
+  <div class="zeit" class:mit-filter={mitFilter}>
+  <div class="oben">
   <input class="suche" type="search" bind:value={zustand.suche} placeholder="In allen Geschichten suchen" aria-label="In allen Geschichten suchen" maxlength="200" />
   {#if suchfehler}<p class="fehler">{suchfehler}</p>{/if}
   <div class="leiste">
     <p class="leise" aria-live="polite">
       {gefiltert.length} {gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}
     </p>
-    {#if kategorien.length || haeufigeTags.length}
-      <button onclick={() => (filterOffen = !filterOffen)} aria-expanded={filterOffen}>
+    {#if mitFilter}
+      <button class="umschalten" onclick={() => (filterOffen = !filterOffen)} aria-expanded={filterOffen}>
         <SlidersHorizontal size={18} /> Filtern
       </button>
     {/if}
   </div>
-  {#if filterOffen}
-    <section class="karte filter">
+  </div>
+  {#if mitFilter}
+    <!-- Auf dem Handy hinter „Filtern“, auf großen Bildschirmen immer daneben -->
+    <section class="karte filter" class:offen={filterOffen}>
       {#if kategorien.length}
         <h2>Lebensabschnitt</h2>
         <div class="chips">
@@ -128,6 +133,7 @@
       {/if}
     </section>
   {/if}
+  <div class="unten">
   {#if filter.kategorie || filter.tag}
     <p class="aktiv">
       <a class="chip an" href="#/zeitleiste" aria-label="Filter {filter.kategorie ?? filter.tag} entfernen">
@@ -143,6 +149,7 @@
   {#each gruppen as [jahr, liste] (jahr)}
     <section class="jahr">
       <h2>{jahr}</h2>
+      <div>
       {#each liste as g (g.id)}
         <a class="karte eintrag" href="#/geschichte/{g.id}">
           <span>
@@ -158,8 +165,11 @@
           {#if g.titelbild}<img src={g.titelbild} alt="" loading="lazy" />{/if}
         </a>
       {/each}
+      </div>
     </section>
   {/each}
+  </div>
+  </div>
 {/if}
 
 <style>
@@ -199,5 +209,44 @@
     width: 5.5rem;
     height: 5.5rem;
     margin: -0.2rem -0.4rem -0.2rem 0;
+  }
+  .filter:not(.offen) {
+    display: none;
+  }
+  @media (min-width: 1200px) {
+    .zeit.mit-filter {
+      display: grid;
+      grid-template: 'oben filter' auto 'unten filter' 1fr / minmax(0, 1fr) 19rem;
+      gap: 0 3rem;
+    }
+    .oben {
+      grid-area: oben;
+    }
+    .unten {
+      grid-area: unten;
+    }
+    .filter,
+    .filter:not(.offen) {
+      display: block;
+      grid-area: filter;
+      align-self: start;
+      position: sticky;
+      top: 2rem;
+      margin: 0;
+    }
+    .umschalten {
+      display: none;
+    }
+    /* Das Jahr steht links neben seinen Geschichten */
+    .jahr {
+      display: grid;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      gap: 0 1rem;
+      margin-top: 1.4rem;
+    }
+    .jahr h2 {
+      margin: 0.7rem 0 0;
+      line-height: 1.2;
+    }
   }
 </style>

@@ -141,6 +141,12 @@
     gap: 0.4rem;
     margin: 1rem 0;
   }
+  @media (min-width: 1000px) {
+    .raster {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 0.6rem;
+    }
+  }
   .bild {
     padding: 0;
     border: none;

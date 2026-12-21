@@ -55,6 +55,7 @@
   {#if liste.length > 8}
     <input class="suche" bind:value={suche} placeholder="Suchen …" type="search" />
   {/if}
+  <div class="liste">
   {#each gefiltert as e (e.name)}
     <a class="zeile" href={eintragLink(art, e.name)}>
       <span class="bild" aria-hidden="true">
@@ -67,6 +68,7 @@
       <span class="leise klein">{e.n === 1 ? '1 Geschichte' : `${e.n} Geschichten`}</span>
     </a>
   {/each}
+  </div>
   <p class="leise klein">
     Doppelt drin, etwa „Mama“ und „Mutter“? Auf der Seite des einen Namens „Zusammenführen“ wählen.
   </p>
@@ -106,5 +108,19 @@
   }
   .titel {
     font-weight: 600;
+  }
+  @media (min-width: 1200px) {
+    .liste {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 3rem;
+      margin-bottom: 1.5rem;
+    }
+  }
+  @media (hover: hover) {
+    .zeile:hover .titel {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
   }
 </style>

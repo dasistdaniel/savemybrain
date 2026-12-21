@@ -93,6 +93,8 @@
 {#if fehler && !e}
   <p class="fehler">{fehler}</p>
 {:else if e}
+  <div class="spalten">
+  <div>
   {#if bearbeiten}
     <section class="karte">
       <label>Name <input bind:value={neu.name} maxlength="60" /></label>
@@ -159,13 +161,17 @@
     <p class="leise">In keiner Geschichte erwähnt.</p>
   {/each}
 
+  </div>
   {#if e.mit_personen.length || e.mit_orte.length}
+    <aside>
     <h2>Kommt vor mit</h2>
     <div class="chips">
       {#each e.mit_personen as p (p)}<a class="chip" href={eintragLink('personen', p)}><User size={15} /> {p}</a>{/each}
       {#each e.mit_orte as o (o)}<a class="chip" href={eintragLink('orte', o)}><MapPin size={15} /> {o}</a>{/each}
     </div>
+    </aside>
   {/if}
+  </div>
 
   {#if fehler}<p class="fehler">{fehler}</p>{/if}
 {/if}

@@ -1,5 +1,5 @@
-# Zusatz für eine NVIDIA-Grafikkarte:
-#   docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# Zusatz für eine NVIDIA-Grafikkarte. In der .env:
+#   COMPOSE_FILE=compose.yaml:compose.gpu.yaml
 # Voraussetzung: NVIDIA-Treiber und NVIDIA Container Toolkit auf dem Rechner.
 services:
   worker:

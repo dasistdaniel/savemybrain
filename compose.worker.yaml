@@ -1,0 +1,15 @@
+# Zusatz für einen zweiten Rechner, der nur abschreibt (z. B. PC mit Grafikkarte, App auf dem NAS).
+# In der .env auf diesem Rechner:
+#   COMPOSE_FILE=compose.yaml:compose.worker.yaml
+#   SMB_URL=http://nas:8470        Adresse der App
+#   SMB_WORKER_TOKEN=...           Inhalt von daten/worker-token auf dem Rechner mit der App
+services:
+  app:
+    # Läuft hier nicht mit: dieses Profil schaltet niemand ein
+    profiles: [anderer-rechner]
+
+  worker:
+    depends_on: !reset []
+    environment:
+      SMB_URL: ${SMB_URL:?SMB_URL fehlt in der .env (Adresse der App)}
+      SMB_WORKER_TOKEN: ${SMB_WORKER_TOKEN:?SMB_WORKER_TOKEN fehlt in der .env (Inhalt von daten/worker-token)}

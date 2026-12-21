@@ -1,4 +1,4 @@
-"""Einstellungen kommen aus Umgebungsvariablen (siehe deploy/.env.example)."""
+"""Einstellungen kommen aus Umgebungsvariablen (siehe .env.example)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,8 @@ class Settings:
     anzeigename: str
     passwort_hash: str
     worker_token: str
-    cookie_secure: bool = False
+    # None: nach der Anfrage, also gesetzt, sobald die Seite über HTTPS aufgerufen wird
+    cookie_secure: bool | None = None
     max_upload: int = 8 * 1024**3
     rescan_sekunden: int = 300
     extra: dict = field(default_factory=dict)
@@ -60,6 +61,6 @@ class Settings:
             anzeigename=os.environ.get("SMB_ANZEIGENAME", ""),
             passwort_hash=os.environ.get("SMB_PASSWORT_HASH", ""),
             worker_token=os.environ.get("SMB_WORKER_TOKEN") or worker_token_aus_datei(daten),
-            cookie_secure=os.environ.get("SMB_COOKIE_SECURE", "1") == "1",
+            cookie_secure={"1": True, "0": False}.get(os.environ.get("SMB_COOKIE_SECURE", "")),
             rescan_sekunden=int(os.environ.get("SMB_RESCAN_SEKUNDEN", "300")),
         )

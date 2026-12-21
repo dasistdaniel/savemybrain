@@ -25,78 +25,125 @@ recordings, readable without the app, still readable in 30 years.
   </tr>
 </table>
 
-## Install (one machine)
+On a desktop screen:
 
-Requirements: Docker with Compose. An NVIDIA GPU is nice to have, not required.
+<img src="docs/bilder/pc.png" alt="A story on a desktop screen: photo and text on the left, tags and sharing on the right">
+
+## Install
+
+You need a 64-bit Intel or AMD machine with Docker and Docker Compose (2.24 or newer). There are no ARM
+images yet. An NVIDIA GPU helps but is not required.
+
+**1. Get two files and start**
 
 ```sh
-cp .env.example .env          # have a look, defaults usually fit
+mkdir savemybrain && cd savemybrain
+curl -fL https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/compose.yaml -o compose.yaml
+curl -fL https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/.env.example -o .env
 docker compose up -d
-docker compose logs app       # shows the setup code
 ```
 
-Open `http://<host>:8470`, enter the setup code and choose your name, a password and who you are
-telling your stories for. The setup code makes sure nobody else can claim a freshly started instance.
+The first start takes a while: Docker downloads about 7 GB. Then the app is up, and another 6.5 GB for
+Whisper and the language model follow in the background. You can record before they are done.
 
-| Service | Purpose | disable |
-|---|---|---|
-| `app` | web UI, archive, login | – |
-| `worker` | transcription with Whisper | remove `worker` from `COMPOSE_PROFILES` |
-| `ollama` | categories, people and places | remove `ki` from `COMPOSE_PROFILES` |
-
-With an NVIDIA GPU (NVIDIA Container Toolkit required):
+**2. Look up the setup code**
 
 ```sh
-docker compose -f compose.yaml -f compose.gpu.yaml up -d
+docker compose logs app
 ```
 
-On first start the worker downloads the Whisper model (~1.5 GB) and the language model (~5 GB).
-Rough speed for one minute of speech: ~5 s transcription and ~20 s for categories, people and places on a
-6 GB GPU; on a CPU transcription takes about real time and the language model several minutes.
-On a small NAS, use `SMB_WHISPER_MODELL=small` and switch the language model off (`SMB_TAGS=0`).
+**3. Set up in the browser**
 
-The worker can also run on a different machine (e.g. app on a NAS, Whisper on a desktop with a GPU):
-set `SMB_URL` and `SMB_WORKER_TOKEN` (content of `daten/worker-token`) there.
+Open `http://<host>:8470`, enter the code, choose your name and a password. Done. The code makes sure
+nobody else can claim your fresh installation.
 
-## Other AI providers
+To record on a phone you also need [HTTPS](#phone-and-remote-access).
 
-Transcription and the language model also work through an OpenAI-compatible API
-(`SMB_ABSCHRIFT_URL`, `SMB_KI_URL`, see `.env.example`): speaches, LM Studio, vLLM, llama.cpp at
-home, or cloud services such as OpenAI, Mistral or Groq. With a cloud service your stories leave
-your home; the app shows this under Einstellungen → KI und Datenschutz, and stories marked
-“Nie an ein fremdes Sprachmodell schicken” (and answers from guests) are never sent to an external language model.
+### Update
 
-## Phone access and HTTPS
+```sh
+docker compose pull
+docker compose up -d
+```
 
-Recording in the browser needs HTTPS on phones, e.g. via Tailscale (`tailscale serve`, or
-`tailscale funnel` for invitation links to friends) or a reverse proxy with a certificate.
-Then set `SMB_COOKIE_SECURE=1`.
+Your data sits next to `compose.yaml` and is left alone: `archiv/` holds the stories, `daten/` the account
+and the database.
 
-## Family access
+### Which hardware is enough?
 
-Under Einstellungen → Familie every person gets their own link, optionally with a PIN. With it they can read and
-listen to the stories you released and send you questions, nothing else. Stories are private until
-you release them, to everyone or to selected people. After 10 wrong PINs the access locks until you set a new one. Photos are shown
-scaled down, without embedded location.
+Rough figures for one minute of speech. Everything runs in the background.
 
-## Digital legacy
+| Hardware | Transcription | Categories, people, places | Setting in `.env` |
+|---|---|---|---|
+| NVIDIA GPU with 6 GB | ~5 s | ~20 s | see below |
+| current CPU, 8 cores | about 1 min | several minutes | change nothing |
+| mini PC or NAS | slow | better left out | `COMPOSE_PROFILES=worker`<br>`SMB_WHISPER_MODELL=small` |
 
-Under Einstellungen → Nachlass you create a letter to print, with 12 words, a QR code and instructions.
-Whoever has it enters the words, which starts a 30-day waiting period. You are notified and can stop it
-at any time. After that, stories released for "after my death" become visible, and the holder of the
-letter can read, download and release everything, but not change or delete anything. The server only
-stores a hash of the words. The letter opens the running app; it does not help once the server is gone.
+### NVIDIA GPU
 
-## Notifications
+Install the NVIDIA Container Toolkit, then get the extra file:
 
-Under Einstellungen → Benachrichtigungen the app can send push messages via [ntfy](https://ntfy.sh)
-(self-hosted too) or any service supported by [Apprise](https://github.com/caronc/apprise), such as
-Gotify, Pushover, Telegram or email. Messages contain a name at most, never any content.
+```sh
+curl -fLO https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/compose.gpu.yaml
+```
 
-## Deleting
+Set `COMPOSE_FILE=compose.yaml:compose.gpu.yaml` in `.env` and run `docker compose up -d`.
 
-Deleting a story moves it to an archive first (Einstellungen → Archiv). It can be deleted for good
-after 30 days, or earlier with your password.
+### App on a NAS, transcription on a desktop
+
+Install on the NAS as above, with an empty `COMPOSE_PROFILES=`. On the desktop get the same two files plus
+`compose.worker.yaml`, and set in `.env`:
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.worker.yaml   # with a GPU also :compose.gpu.yaml
+SMB_URL=http://nas:8470
+SMB_WORKER_TOKEN=...                            # found on the NAS in daten/worker-token
+```
+
+The desktop may be switched off; it catches up on new recordings later.
+
+## Phone and remote access
+
+Browsers only allow the microphone over HTTPS. The easiest way is [Tailscale](https://tailscale.com) on the
+machine running the app:
+
+```sh
+tailscale serve --bg 8470      # your own devices only
+tailscale funnel --bg 8470     # also family and friends without Tailscale
+```
+
+A reverse proxy with a certificate works too. It has to send `X-Forwarded-Proto` and allow larger uploads,
+for Nginx e.g. `client_max_body_size 50m;`.
+
+## What it does
+
+**Family.** Under Einstellungen → Familie every person gets their own link, optionally with a PIN. With it
+they can read and listen to the stories you released and send you questions, nothing else. Stories are
+private until you release them, to everyone or to selected people. After 10 wrong PINs the access locks
+until you set a new one. Photos are shown scaled down, without embedded location.
+
+**Digital legacy.** Under Einstellungen → Nachlass you create a letter to print, with 12 words, a QR code
+and instructions. Entering the words starts a 30-day waiting period. You are warned and can stop it at any
+time. After that, stories released for "after my death" become visible, and the holder of the letter can
+read, download and release everything, but not change or delete anything. The server only stores a hash of
+the words. The letter opens the running app; it does not help once the server is gone.
+
+**Notifications.** Push messages via [ntfy](https://ntfy.sh) (self-hosted too) or any service supported by
+[Apprise](https://github.com/caronc/apprise), such as Gotify, Pushover, Telegram or email. Messages contain
+a name at most, never any content.
+
+**Question catalogue.** Edit, extend, export and import the questions in the app.
+
+**Deleting.** Deleted stories move to an archive first (Einstellungen → Archiv). They can be deleted for
+good after 30 days, or earlier with your password.
+
+## AI and privacy
+
+By default transcription and categorisation run on your own machine and nothing leaves your home. Both also
+work through an OpenAI-compatible API (`SMB_ABSCHRIFT_URL` and `SMB_KI_URL` in `.env`): speaches, LM Studio,
+vLLM or llama.cpp at home, or cloud services such as OpenAI, Mistral or Groq. With a cloud service your
+stories leave your home; the app shows this under Einstellungen → KI und Datenschutz. Stories marked “Nie an
+ein fremdes Sprachmodell schicken” and answers from guests are never sent to an external language model.
 
 ## Backup
 

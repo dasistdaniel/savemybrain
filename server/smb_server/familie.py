@@ -263,7 +263,8 @@ def router(s: Settings, db: DB, konto: Konto, h: Helfer) -> APIRouter:
         db.run("DELETE FROM familiensitzungen WHERE ablauf<?", time.time())
         db.run("INSERT INTO familiensitzungen VALUES (?,?,?)", auth.token_hash(sitzung), z["id"], time.time() + dauer)
         response.set_cookie(
-            COOKIE, sitzung, max_age=dauer, path="/api/familie", httponly=True, samesite="lax", secure=s.cookie_secure
+            COOKIE, sitzung, max_age=dauer, path="/api/familie", httponly=True, samesite="lax",
+            secure=auth.cookie_sicher(s.cookie_secure, request.url.scheme),
         )
         return {"ok": True}
 

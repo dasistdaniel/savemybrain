@@ -236,7 +236,8 @@ def router(
             db.run("DELETE FROM nachlasssitzungen WHERE ablauf<?", time.time())
             db.run("INSERT INTO nachlasssitzungen VALUES (?,?,?)", auth.token_hash(sitzung), user, time.time() + dauer)
             response.set_cookie(
-                COOKIE, sitzung, max_age=dauer, path="/api", httponly=True, samesite="lax", secure=s.cookie_secure
+                COOKIE, sitzung, max_age=dauer, path="/api", httponly=True, samesite="lax",
+                secure=auth.cookie_sicher(s.cookie_secure, request.url.scheme),
             )
         return {"von": konto.anzeigename, "frei": st["frei"], "frei_ab": st["frei_ab"]}
 

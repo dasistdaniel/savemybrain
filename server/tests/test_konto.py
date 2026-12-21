@@ -63,3 +63,18 @@ def test_env_konto_bleibt_wie_es_ist(angemeldet, settings):
     assert angemeldet.post("/api/passwort", json={"alt": "geheim", "neu": "nochgeheimer"}).status_code == 409
     roh = json.loads((settings.daten / "konto.json").read_text())
     assert "passwort_hash" not in roh
+
+
+@pytest.mark.parametrize("wert,http,https", [(None, False, True), ("", False, True), ("auto", False, True), ("0", False, False), ("1", True, True)])
+def test_cookie_nur_ueber_https(settings, monkeypatch, wert, http, https):
+    """Ohne Einstellung richtet sich das Cookie nach dem Aufruf, 0 und 1 legen es fest."""
+    monkeypatch.setenv("SMB_WORKER_TOKEN", "t")
+    monkeypatch.delenv("SMB_COOKIE_SECURE", raising=False)
+    if wert is not None:
+        monkeypatch.setenv("SMB_COOKIE_SECURE", wert)
+    settings.cookie_secure = Settings.from_env().cookie_secure
+    app = create_app(settings)
+    for schema, erwartet in (("http", http), ("https", https)):
+        with TestClient(app, base_url=f"{schema}://test") as c:
+            r = c.post("/api/anmelden", json={"passwort": "geheim"})
+            assert ("Secure" in r.headers["set-cookie"]) is erwartet

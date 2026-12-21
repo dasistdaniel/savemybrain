@@ -294,10 +294,10 @@ def create_app(s: Settings) -> FastAPI:
         if not auth.pruefe_passwort(daten.passwort, konto.passwort_hash):
             fehlversuch(request)
             raise HTTPException(401, "Passwort falsch")
-        sitzung_starten(response)
+        sitzung_starten(request, response)
         return {"user": konto.user, "anzeigename": konto.anzeigename}
 
-    def sitzung_starten(response: Response) -> None:
+    def sitzung_starten(request: Request, response: Response) -> None:
         token = secrets.token_urlsafe(32)
         ablauf = time.time() + auth.SITZUNG_TAGE * 86400
         db.run("INSERT INTO sitzungen VALUES (?,?,?)", auth.token_hash(token), konto.user, ablauf)
@@ -308,7 +308,7 @@ def create_app(s: Settings) -> FastAPI:
             max_age=auth.SITZUNG_TAGE * 86400,
             httponly=True,
             samesite="lax",
-            secure=s.cookie_secure,
+            secure=auth.cookie_sicher(s.cookie_secure, request.url.scheme),
         )
 
     # --- Ersteinrichtung und Profil -------------------------------------------
@@ -333,7 +333,7 @@ def create_app(s: Settings) -> FastAPI:
         konto.passwort_hash = auth.hash_passwort(daten.passwort)
         kontodatei.speichern(s.daten, konto)
         kontodatei.code_entfernen(s.daten)
-        sitzung_starten(response)
+        sitzung_starten(request, response)
         return {"user": konto.user, "anzeigename": konto.anzeigename}
 
     @app.get("/api/profil")

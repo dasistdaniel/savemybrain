@@ -1,13 +1,14 @@
-# SaveMyBrain: alles auf einem Rechner.
+# SaveMyBrain: alles auf einem Rechner. Diese Datei und die .env (aus .env.example) genügen:
 #
-#   cp .env.example .env      (anschauen, meist passt alles)
 #   docker compose up -d
+#   docker compose logs app       (zeigt den Einrichtungscode)
 #
-# Fertige Images von ghcr.io; eine bestimmte Version mit SMB_VERSION=1.0 in der .env.
-# Selbst bauen: compose.build.yaml
+# Fertige Images von ghcr.io; eine bestimmte Version mit SMB_VERSION=0.5.1 in der .env.
 #
-# Mit NVIDIA-Grafikkarte (braucht das NVIDIA Container Toolkit):
-#   docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# Zusätze, einzuschalten mit COMPOSE_FILE in der .env:
+#   compose.gpu.yaml      NVIDIA-Grafikkarte
+#   compose.worker.yaml   dieser Rechner schreibt nur ab, die App läuft woanders
+#   compose.build.yaml    Images selbst bauen
 #
 # Welche Dienste laufen, steht in COMPOSE_PROFILES in der .env:
 #   worker      Abschreib-Dienst (Whisper) auf diesem Rechner

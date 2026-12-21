@@ -22,111 +22,146 @@ Originalaufnahmen, lesbar auch ohne die App, auch in 30 Jahren.
   </tr>
 </table>
 
-## Installieren (ein Rechner)
+Am PC sieht das so aus:
 
-Voraussetzung: Docker mit Compose. Eine NVIDIA-Grafikkarte ist schön, aber nicht nötig.
+<img src="docs/bilder/pc.png" alt="Eine Geschichte am PC: links Foto und Text, rechts Schlagworte und Freigabe">
+
+## Installieren
+
+Du brauchst einen Rechner mit Docker und Docker Compose (ab 2.24), 64 Bit, Intel oder AMD. Fertige
+Images für ARM gibt es noch nicht. Eine NVIDIA-Grafikkarte hilft, ist aber nicht nötig.
+
+**1. Zwei Dateien holen und starten**
 
 ```sh
-cp .env.example .env          # anschauen, meist passt alles
+mkdir savemybrain && cd savemybrain
+curl -fL https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/compose.yaml -o compose.yaml
+curl -fL https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/.env.example -o .env
 docker compose up -d
-docker compose logs app       # zeigt den Einrichtungscode
 ```
 
-Dann `http://<rechner>:8470` öffnen, den Einrichtungscode eingeben und Name, Passwort sowie
-„für wen du erzählst“ festlegen. Der Code verhindert, dass jemand anderes eine frisch gestartete
-Instanz übernimmt.
+Der erste Start dauert: Docker lädt etwa 7 GB. Danach ist die App da, und im Hintergrund kommen noch
+rund 6,5 GB für Whisper und das Sprachmodell. Aufnehmen kannst du schon vorher.
 
-Es laufen drei Dienste:
-
-| Dienst | Aufgabe | abschalten |
-|---|---|---|
-| `app` | Oberfläche, Archiv, Anmeldung | – |
-| `worker` | Abschrift mit Whisper | `worker` aus `COMPOSE_PROFILES` nehmen |
-| `ollama` | Kategorien, Personen und Orte | `ki` aus `COMPOSE_PROFILES` nehmen |
-
-Fehlende Ordner (`archiv/`, `daten/`, `modelle/`, `ollama/`) legt Docker an; sie gehören danach
-`PUID:PGID` aus der `.env`. Beim ersten Start lädt der Worker das Whisper-Modell (~1,5 GB) und
-das Sprachmodell (~5 GB) herunter.
-
-**Mit NVIDIA-Grafikkarte** (NVIDIA Container Toolkit nötig):
+**2. Einrichtungscode ansehen**
 
 ```sh
-docker compose -f compose.yaml -f compose.gpu.yaml up -d
+docker compose logs app
 ```
 
-**Wie schnell?** Grob, für eine Minute Erzählung:
+**3. Im Browser einrichten**
 
-| Hardware | Abschrift (large-v3-turbo) | Einordnung (qwen3:8b) |
-|---|---|---|
-| NVIDIA-Karte mit 6 GB | ~5 s | ~20 s |
-| aktuelle CPU, 8 Kerne | etwa Echtzeit | einige Minuten |
-| Mini-PC / NAS (z. B. Pentium J5005) | sehr langsam, `SMB_WHISPER_MODELL=small` nehmen | besser abschalten (`SMB_TAGS=0`) |
+`http://<rechner>:8470` öffnen, den Code eingeben, Name und Passwort festlegen. Fertig. Der Code
+verhindert, dass jemand anderes deine frische Installation übernimmt.
 
-Alles läuft im Hintergrund; man muss nicht warten.
+Zum Aufnehmen mit dem Handy brauchst du noch [HTTPS](#handy-und-unterwegs).
 
-**Abschreib-Dienst auf einem anderen Rechner** (z. B. App auf dem NAS, Whisper auf dem PC mit
-Grafikkarte): auf dem NAS `COMPOSE_PROFILES=` leer lassen, auf dem PC nur den Worker starten und
-`SMB_URL` sowie `SMB_WORKER_TOKEN` setzen (Inhalt von `daten/worker-token` auf dem NAS).
-Ohne Docker geht es auch als systemd-Dienst, siehe `worker/savemybrain-worker.service`.
+### Aktualisieren
 
-## Andere KI-Anbieter
+```sh
+docker compose pull
+docker compose up -d
+```
 
-Abschrift und Sprachmodell müssen nicht auf demselben Rechner laufen. Beide gehen auch über eine
-OpenAI-kompatible Schnittstelle, Einstellungen in `.env.example` (`SMB_ABSCHRIFT_URL`, `SMB_KI_URL`):
+Deine Daten liegen neben der `compose.yaml` und bleiben dabei unverändert: `archiv/` mit den
+Geschichten, `daten/` mit Konto und Datenbank.
+
+### Welcher Rechner reicht?
+
+Grob, für eine Minute Erzählung. Alles läuft im Hintergrund, du musst nicht warten.
+
+| Hardware | Abschrift | Kategorien, Menschen, Orte | Einstellung in der `.env` |
+|---|---|---|---|
+| NVIDIA-Karte mit 6 GB | ~5 s | ~20 s | siehe unten |
+| aktuelle CPU, 8 Kerne | etwa 1 min | einige Minuten | nichts ändern |
+| Mini-PC oder NAS | langsam | besser weglassen | `COMPOSE_PROFILES=worker`<br>`SMB_WHISPER_MODELL=small` |
+
+### NVIDIA-Grafikkarte
+
+Das NVIDIA Container Toolkit muss installiert sein. Dann die Zusatzdatei holen:
+
+```sh
+curl -fLO https://raw.githubusercontent.com/dasistdaniel/savemybrain/main/compose.gpu.yaml
+```
+
+In der `.env` `COMPOSE_FILE=compose.yaml:compose.gpu.yaml` eintragen und `docker compose up -d` ausführen.
+
+### App auf dem NAS, Abschrift auf dem PC
+
+Auf dem NAS wie oben installieren, mit leerem `COMPOSE_PROFILES=`. Auf dem PC dieselben zwei Dateien
+holen, dazu `compose.worker.yaml`, und in der `.env` eintragen:
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.worker.yaml   # mit Grafikkarte zusätzlich :compose.gpu.yaml
+SMB_URL=http://nas:8470
+SMB_WORKER_TOKEN=...                            # steht auf dem NAS in daten/worker-token
+```
+
+Der PC darf ausgeschaltet sein. Was in der Zwischenzeit aufgenommen wird, schreibt er danach ab. Ohne
+Docker geht es auch als systemd-Dienst, siehe `worker/savemybrain-worker.service`.
+
+## Handy und unterwegs
+
+Browser erlauben das Mikrofon nur über HTTPS. Am einfachsten geht das mit
+[Tailscale](https://tailscale.com) auf dem Rechner mit der App:
+
+```sh
+tailscale serve --bg 8470      # nur für deine eigenen Geräte
+tailscale funnel --bg 8470     # auch für Familie und Freunde ohne Tailscale
+```
+
+Ein Reverse-Proxy mit Zertifikat geht genauso. Er muss `X-Forwarded-Proto` mitschicken und größere
+Uploads erlauben, bei Nginx zum Beispiel `client_max_body_size 50m;`.
+
+Auf dem Handy die Seite öffnen und „Zum Startbildschirm hinzufügen“, dann verhält sie sich wie eine App.
+Nach mehreren falschen Passwörtern sperrt sich die Anmeldung für eine Weile.
+
+## Was die App kann
+
+**Familie.** Unter Einstellungen → Familie bekommt jede Person einen eigenen Link, auf Wunsch mit PIN.
+Damit kann sie freigegebene Geschichten lesen und anhören und dir Fragen stellen, sonst nichts. Alles ist
+privat, bis du es freigibst: für alle oder nur für einzelne Personen. Nach 10 falschen PINs sperrt sich
+der Zugang, bis du eine neue vergibst. Fotos sieht die Familie verkleinert und ohne eingebetteten
+Aufnahmeort.
+
+**Nachlass.** Unter Einstellungen → Nachlass erstellst du einen Brief zum Ausdrucken, mit 12 Wörtern,
+QR-Code und Anleitung. Wer die Wörter eingibt, startet eine Wartezeit von 30 Tagen. Du wirst gewarnt und
+kannst jederzeit stoppen. Danach werden die Geschichten sichtbar, die du „erst nach meinem Tod“
+freigegeben hast, und wer den Brief hat, kann alles lesen, herunterladen und für die Familie freigeben,
+aber nichts ändern oder löschen. Auf dem Server liegt nur eine Prüfsumme der Wörter. Der Brief öffnet die
+laufende App; ist der Server abgeschaltet, hilft er nicht.
+
+**Benachrichtigungen.** Nachrichten aufs Handy über [ntfy](https://ntfy.sh) (auch selbst gehostet) oder
+jeden Dienst, den [Apprise](https://github.com/caronc/apprise) kennt, zum Beispiel Gotify, Pushover,
+Telegram oder E-Mail. Sie nennen höchstens einen Namen, nie den Inhalt.
+
+**Fragenkatalog.** Die mitgelieferten Fragen kannst du in der App ändern, ergänzen, exportieren und
+importieren.
+
+**Löschen.** Gelöschte Geschichten kommen erst ins Archiv (Einstellungen → Archiv). Endgültig löschen
+lassen sie sich nach 30 Tagen, vorher nur mit Passwort.
+
+## KI und Datenschutz
+
+Abschrift und Einordnung laufen von Haus aus auf deinem Rechner, nichts verlässt das Haus. Beides geht auch
+über eine OpenAI-kompatible Schnittstelle (`SMB_ABSCHRIFT_URL` und `SMB_KI_URL` in der `.env`):
 
 | Wofür | im eigenen Netz | Cloud-Dienst (Geschichten verlassen das Haus) |
 |---|---|---|
 | Abschrift | speaches, faster-whisper-server | OpenAI, Groq |
 | Sprachmodell | Ollama, LM Studio, vLLM, llama.cpp | OpenAI, Mistral, Groq |
 
-Was gerade benutzt wird und ob dabei etwas hinausgeht, zeigt die App unter
-Einstellungen → KI und Datenschutz. Geschichten mit dem Haken „Nie an ein fremdes
-Sprachmodell schicken“ bekommt kein fremdes Sprachmodell, Antworten von Gästen auch nicht. Die Prompts sind auf `qwen3:8b` abgestimmt; andere
-Modelle funktionieren, ordnen aber anders ein.
-
-## Von unterwegs und fürs Handy
-
-Die Aufnahme im Browser funktioniert auf dem Handy nur über HTTPS. Möglich sind zum Beispiel
-Tailscale (`tailscale serve`, für Links an Freunde und Familie `tailscale funnel`) oder ein
-Reverse-Proxy mit Zertifikat. Danach in der `.env` `SMB_COOKIE_SECURE=1` setzen. Beim Proxy die
-Upload-Grenze hochsetzen (z. B. `client_max_body_size 50m;` bei Nginx).
-
-Nach mehreren falschen Passwörtern sperrt die App die Anmeldung für eine Weile.
-
-## Für die Familie
-
-Unter Einstellungen → Familie bekommt jede Person einen eigenen Link, auf Wunsch mit PIN. Damit kann sie
-freigegebene Geschichten lesen und anhören und Fragen stellen, sonst nichts. Alle Geschichten sind
-privat, bis du sie freigibst: für alle oder nur für einzelne Personen. Nach 10 falschen PINs sperrt sich der Zugang, bis du eine neue
-vergibst. Fotos sieht die Familie verkleinert und ohne eingebetteten Aufnahmeort.
-
-## Nachlass
-
-Unter Einstellungen → Nachlass erstellst du einen Brief zum Ausdrucken, mit 12 Wörtern, QR-Code und
-Anleitung. Wer ihn hat, gibt die Wörter ein, dann beginnt eine Wartezeit von 30 Tagen. Du wirst
-gewarnt und kannst jederzeit stoppen. Danach werden die Geschichten sichtbar, die du „erst nach
-meinem Tod“ freigegeben hast, und wer den Brief hat, kann alles lesen, herunterladen und für die
-Familie freigeben, aber nichts ändern oder löschen. Auf dem Server liegt nur eine Prüfsumme der
-Wörter. Der Brief öffnet die laufende App; ist der Server abgeschaltet, hilft er nicht.
-
-## Benachrichtigungen
-
-Unter Einstellungen → Benachrichtigungen schickt die App Nachrichten aufs Handy: über
-[ntfy](https://ntfy.sh) (auch selbst gehostet) oder jeden Dienst, den
-[Apprise](https://github.com/caronc/apprise) kennt, zum Beispiel Gotify, Pushover, Telegram oder
-E-Mail. Die Nachrichten nennen höchstens einen Namen, nie den Inhalt.
-
-## Löschen
-
-Löschen verschiebt eine Geschichte erst ins Archiv (Einstellungen → Archiv). Endgültig löschen
-lässt sie sich nach 30 Tagen, vorher nur mit Passwort.
+Was gerade benutzt wird und ob dabei etwas hinausgeht, zeigt die App unter Einstellungen → KI und
+Datenschutz. Geschichten mit dem Haken „Nie an ein fremdes Sprachmodell schicken“ bekommt kein fremdes
+Sprachmodell, Antworten von Gästen auch nicht. Die Prompts sind auf `qwen3:8b` abgestimmt; andere Modelle
+funktionieren, ordnen aber anders ein.
 
 ## Sicherung
 
-Das Archiv ist der wertvollste Teil: Ordner `archiv/` regelmäßig woandershin sichern.
-`deploy/backup.sh` macht das mit restic auf beliebige Ziele (SFTP, REST-Server, S3) und kann
-als systemd-Timer laufen; Einstellungen in `deploy/backup.env.example`. Den restic-Schlüssel auf
-Papier aufbewahren, ohne ihn sind die Sicherungen nicht lesbar.
+Wichtig ist der Ordner `archiv/`: regelmäßig woandershin sichern. `deploy/backup.sh` macht das mit restic
+auf beliebige Ziele (SFTP, REST-Server, S3) und kann als systemd-Timer laufen; Einstellungen in
+`deploy/backup.env.example`. Den restic-Schlüssel auf Papier aufbewahren, ohne ihn sind die Sicherungen
+nicht lesbar.
 
 ## Aufbau
 
@@ -149,7 +184,10 @@ uv run pytest                          # Tests
 cd web && deno install && deno run -A npm:vite build
 ```
 
-Lokal starten: Konfiguration in `dev/server.env` (siehe `.env.example`), dann
+Images selbst bauen: in der `.env` `COMPOSE_FILE=compose.yaml:compose.build.yaml`, dann
+`docker compose up -d --build`.
+
+Ohne Docker starten: Konfiguration in `dev/server.env` (Variablen in `server/smb_server/config.py`), dann
 
 ```sh
 set -a; . dev/server.env; set +a; .venv/bin/python -m smb_server

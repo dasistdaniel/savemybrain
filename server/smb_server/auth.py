@@ -34,6 +34,12 @@ def pruefe_passwort(passwort: str, gespeichert: str) -> bool:
     return hmac.compare_digest(neu, h_hex)
 
 
+def cookie_sicher(einstellung: bool | None, schema: str) -> bool:
+    """Darf der Browser das Cookie nur über HTTPS schicken? Ohne Einstellung entscheidet der Aufruf
+    (hinter einem Proxy dessen X-Forwarded-Proto)."""
+    return schema == "https" if einstellung is None else einstellung
+
+
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 

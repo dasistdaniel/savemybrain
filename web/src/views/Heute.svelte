@@ -75,7 +75,8 @@
   function fertig(blob: Blob, mime: string, dauer: number) {
     aufnahme = { blob, mime, dauer, url: URL.createObjectURL(blob) }
     titel = ''
-    passiert = null
+    // Ohne Frage erzählt man meist, was gerade passiert ist: heute vorschlagen, änderbar
+    passiert = jetzt ? null : heute()
     kategorie = null
     tags = []
     fotos = []
@@ -83,6 +84,11 @@
     fuer = gefragt?.zugang_id ? [gefragt.zugang_id] : []
     freigabe = fuer.length ? 'personen' : 'privat'
     spaeter = false
+  }
+
+  function heute(): string {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
 
   function verwerfen() {

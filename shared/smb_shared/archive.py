@@ -25,6 +25,8 @@ from .verzeichnis import ARTEN, Verzeichnis, namen_liste
 
 GESCHICHTE = "geschichte.md"
 OHNE_DATUM = "ohne-datum"
+# Dieses Schlagwort macht eine Geschichte zum Tagebucheintrag, mit eigenem Zeitstrahl in der App
+TAGEBUCH = "Tagebuch"
 _PASSIERT = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
 
 ENDUNGEN = {
@@ -370,8 +372,11 @@ class Archive:
             sf = StoryFile.load(pfad)
             if kategorie and not sf.meta.get("kategorie"):
                 sf.meta["kategorie"] = kategorie
-            if tags and not sf.meta.get("tags"):
-                sf.meta["tags"] = tags_aufraeumen(tags)
+            # "Tagebuch" vergibt nur der Mensch, und es zählt nicht als eigene Schlagworte
+            neu = [t for t in tags_aufraeumen(tags) if t.lower() != TAGEBUCH.lower()]
+            da = tags_aufraeumen(sf.meta.get("tags"))
+            if neu and all(t.lower() == TAGEBUCH.lower() for t in da):
+                sf.meta["tags"] = tags_aufraeumen(da + neu)
             sf.meta["ki_tags"] = (heute or dt.date.today()).isoformat()
             sf.save(pfad)
 

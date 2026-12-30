@@ -6,7 +6,7 @@
   import FotoWahl from '../components/FotoWahl.svelte'
   import Rekorder from '../components/Rekorder.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, type Familienfrage, type Familienfragen, type Frage, type Zugang } from '../lib/api'
+  import { api, TAGEBUCH, type Familienfrage, type Familienfragen, type Frage, type Zugang } from '../lib/api'
   import { ablage, type Wartend } from '../lib/ablage'
   import { sichern } from '../lib/upload'
   import { gehe, zustand } from '../lib/zustand.svelte'
@@ -78,7 +78,8 @@
     // Ohne Frage erzählt man meist, was gerade passiert ist: heute vorschlagen, änderbar
     passiert = jetzt ? null : heute()
     kategorie = null
-    tags = []
+    // Frei erzählt ist Tagebuch; wer das Schlagwort entfernt, bekommt eine normale Geschichte
+    tags = jetzt ? [] : [TAGEBUCH]
     fotos = []
     // Wer gefragt hat, wartet auf die Antwort. Ob sie auch die anderen sehen, ist eine eigene Entscheidung
     fuer = gefragt?.zugang_id ? [gefragt.zugang_id] : []

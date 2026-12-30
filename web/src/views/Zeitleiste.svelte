@@ -2,7 +2,7 @@
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
-  import { api, MONATE, namenText, type GeschichteKurz, type Treffer } from '../lib/api'
+  import { api, istTagebuch, MONATE, namenText, type GeschichteKurz, type Treffer } from '../lib/api'
   import { zustand } from '../lib/zustand.svelte'
 
   let filterOffen = $state(false)
@@ -11,6 +11,11 @@
   onMount(async () => {
     geschichten = await api.geschichten()
   })
+
+  // Zwei Zeitstrahlen: das Leben nach Jahren und das Tagebuch nach Monaten, Neues zuerst
+  const tagebuch = $derived(zustand.route.startsWith('#/zeitleiste/tagebuch'))
+  const basis = $derived(tagebuch ? '#/zeitleiste/tagebuch' : '#/zeitleiste')
+  const alle = $derived((geschichten ?? []).filter((g) => istTagebuch(g.tags) === tagebuch))
 
   // Filter steht in der Adresse, z. B. #/zeitleiste?tag=Opa, damit Links aus Geschichten funktionieren
   const filter = $derived.by(() => {
@@ -45,19 +50,19 @@
   })
 
   function link(art: 'kategorie' | 'tag', wert: string) {
-    return filter[art] === wert ? '#/zeitleiste' : `#/zeitleiste?${art}=${encodeURIComponent(wert)}`
+    return filter[art] === wert ? basis : `${basis}?${art}=${encodeURIComponent(wert)}`
   }
 
-  const kategorien = $derived([...new Set((geschichten ?? []).map((g) => g.kategorie).filter((k): k is string => !!k))])
+  const kategorien = $derived([...new Set(alle.map((g) => g.kategorie).filter((k): k is string => !!k))])
 
   const haeufigeTags = $derived.by(() => {
     const z = new Map<string, number>()
-    for (const g of geschichten ?? []) for (const t of g.tags) z.set(t, (z.get(t) ?? 0) + 1)
+    for (const g of alle) for (const t of g.tags) if (!istTagebuch([t])) z.set(t, (z.get(t) ?? 0) + 1)
     return [...z.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 15).map(([t]) => t)
   })
 
   const gefiltert = $derived(
-    (geschichten ?? []).filter(
+    alle.filter(
       (g) =>
         (!filter.kategorie || g.kategorie === filter.kategorie) &&
         (!filter.tag || g.tags.includes(filter.tag)) &&
@@ -65,10 +70,19 @@
     )
   )
 
+  // Beim Suchen soll nichts verschwinden, nur weil es auf dem anderen Zeitstrahl steht
+  const drueben = $derived(
+    treffer ? (geschichten ?? []).filter((g) => istTagebuch(g.tags) !== tagebuch && g.id in treffer!).length : 0
+  )
+
   const gruppen = $derived.by(() => {
     const g = new Map<string, GeschichteKurz[]>()
-    for (const x of gefiltert) {
-      const k = x.passiert ? x.passiert.slice(0, 4) : 'ohne Datum'
+    const liste = tagebuch
+      ? [...gefiltert].sort((a, b) => (b.passiert ?? '').localeCompare(a.passiert ?? '') || b.erstellt.localeCompare(a.erstellt))
+      : gefiltert
+    for (const x of liste) {
+      const jahr = x.passiert?.slice(0, 4)
+      const k = !jahr ? 'ohne Datum' : tagebuch && monat(x.passiert) ? `${monat(x.passiert)} ${jahr}` : jahr
       if (!g.has(k)) g.set(k, [])
       g.get(k)!.push(x)
     }
@@ -81,6 +95,11 @@
     return g.spaeter ? `nach meinem Tod für ${wer}` : `für ${wer}`
   }
 
+  function wann(p: string | null) {
+    if (!tagebuch) return monat(p)
+    return p && p.length >= 10 ? `${Number(p.slice(8, 10))}. ${monat(p)}` : ''
+  }
+
   function monat(p: string | null) {
     return p && p.length >= 7 ? MONATE[Number(p.slice(5, 7)) - 1] : ''
   }
@@ -88,12 +107,21 @@
 
 <h1>Zeitleiste</h1>
 
+<nav class="reiter" aria-label="Zeitstrahl">
+  <a href="#/zeitleiste" class:an={!tagebuch} aria-current={!tagebuch ? 'page' : undefined}>Leben</a>
+  <a href="#/zeitleiste/tagebuch" class:an={tagebuch} aria-current={tagebuch ? 'page' : undefined}>Tagebuch</a>
+</nav>
+
 {#if geschichten === null}
   <p class="leise">Lädt …</p>
 {:else if geschichten.length === 0}
   <section class="karte">
     {#if zustand.ich?.verwalter}<p>Hier gibt es keine Geschichten.</p>
     {:else}<p>Noch keine Geschichten. Fang mit der <a href="#/">Frage des Tages</a> an.</p>{/if}
+  </section>
+{:else if tagebuch && alle.length === 0 && !treffer}
+  <section class="karte">
+    <p>Noch nichts im Tagebuch.{#if !zustand.ich?.verwalter} Tippe auf der <a href="#/">Startseite</a> auf „Ohne Frage erzählen“, dann landet die Aufnahme hier.{/if}</p>
   </section>
 {:else}
   {@const mitFilter = kategorien.length > 0 || haeufigeTags.length > 0}
@@ -103,7 +131,7 @@
   {#if suchfehler}<p class="fehler">{suchfehler}</p>{/if}
   <div class="leiste">
     <p class="leise" aria-live="polite">
-      {gefiltert.length} {gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}
+      {gefiltert.length} {tagebuch ? (gefiltert.length === 1 ? 'Eintrag' : 'Einträge') : gefiltert.length === 1 ? 'Geschichte' : 'Geschichten'}{#if drueben}, <a href={tagebuch ? '#/zeitleiste' : '#/zeitleiste/tagebuch'}>{drueben} {tagebuch ? 'in der Zeitleiste' : 'im Tagebuch'}</a>{/if}
     </p>
     {#if mitFilter}
       <button class="umschalten" onclick={() => (filterOffen = !filterOffen)} aria-expanded={filterOffen}>
@@ -136,18 +164,18 @@
   <div class="unten">
   {#if filter.kategorie || filter.tag}
     <p class="aktiv">
-      <a class="chip an" href="#/zeitleiste" aria-label="Filter {filter.kategorie ?? filter.tag} entfernen">
+      <a class="chip an" href={basis} aria-label="Filter {filter.kategorie ?? filter.tag} entfernen">
         {filter.kategorie ?? filter.tag} <X size={16} />
       </a>
     </p>
   {/if}
-  {#if treffer && !gefiltert.length}
+  {#if treffer && !gefiltert.length && !drueben}
     <p class="leise nichts">
       Nichts gefunden{filter.kategorie || filter.tag ? ' mit diesem Filter' : ''}. Manchmal schreibt der PC einen Namen anders, als du ihn kennst.
     </p>
   {/if}
   {#each gruppen as [jahr, liste] (jahr)}
-    <section class="jahr">
+    <section class="jahr" class:monate={tagebuch}>
       <h2>{jahr}</h2>
       <div>
       {#each liste as g (g.id)}
@@ -155,7 +183,7 @@
           <span>
             <span class="titel">{g.titel}</span>
             <span class="leise klein">
-              {[monat(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', fuerWen(g)].filter(Boolean).join(' · ')}
+              {[wann(g.passiert), g.kategorie, g.n_aufnahmen > 1 ? `${g.n_aufnahmen} Aufnahmen` : '', fuerWen(g)].filter(Boolean).join(' · ')}
             </span>
             {#if treffer?.[g.id] && treffer[g.id].feld !== 'Titel'}
               {@const t = treffer[g.id]}
@@ -243,6 +271,10 @@
       grid-template-columns: 5.5rem minmax(0, 1fr);
       gap: 0 1rem;
       margin-top: 1.4rem;
+    }
+    /* „September“ braucht mehr Platz als eine Jahreszahl */
+    .jahr.monate {
+      grid-template-columns: 8.5rem minmax(0, 1fr);
     }
     .jahr h2 {
       margin: 0.7rem 0 0;

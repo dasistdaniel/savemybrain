@@ -29,6 +29,7 @@ from smb_shared.archive import (
     FRIST_TAGE,
     GESCHICHTE,
     PAPIERKORB,
+    TAGEBUCH,
     frei_ab,
     fotos_von,
     freigegeben_fuer,
@@ -1198,7 +1199,7 @@ def create_app(s: Settings) -> FastAPI:
                 "frage": row["frage"],
                 "text": "\n\n".join(t for t in texte if t)[:12000],
                 "kategorien": alle_kategorien(row["user"]),
-                "tags_bekannt": bekannte_tags(row["user"])[:80],
+                "tags_bekannt": [t for t in bekannte_tags(row["user"]) if t.lower() != TAGEBUCH.lower()][:80],
             }
         # Eigene Namensliste zuerst, dann Personen und Orte mit Namen (Verwandtschaftswörter kennt Whisper)
         namen = archiv.read_names(row["user"])

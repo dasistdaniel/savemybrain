@@ -166,6 +166,10 @@ export type GeschichteKurz = Freigabe & {
   n_aufnahmen: number
 }
 
+/** Dieses Schlagwort macht eine Geschichte zum Tagebucheintrag, siehe TAGEBUCH in archive.py */
+export const TAGEBUCH = 'Tagebuch'
+export const istTagebuch = (tags: string[]) => tags.some((t) => t.toLowerCase() === TAGEBUCH.toLowerCase())
+
 /** Ausschnitt um die Fundstelle; feld ist leer, wenn sie im Erzählten liegt */
 export type Treffer = { feld: string; vor: string; treffer: string; nach: string }
 

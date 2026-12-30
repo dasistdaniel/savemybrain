@@ -17,7 +17,7 @@
   import Rekorder from '../components/Rekorder.svelte'
   import Spieler from '../components/Spieler.svelte'
   import Wann from '../components/Wann.svelte'
-  import { api, datumText, eintragLink, namenText, wannText, type Geschichte, type Zugang } from '../lib/api'
+  import { api, datumText, eintragLink, istTagebuch, namenText, wannText, type Geschichte, type Zugang } from '../lib/api'
   import { sichern } from '../lib/upload'
   import { gehe, zustand } from '../lib/zustand.svelte'
 
@@ -27,6 +27,8 @@
   // Mit dem Nachlass-Code angemeldet: nur lesen und freigeben
   const verwalter = $derived(zustand.ich?.verwalter ?? false)
   let g = $state<Geschichte | null>(null)
+  // Zurück und die Schlagworte führen auf den Zeitstrahl, auf dem die Geschichte steht
+  const strahl = $derived(g && istTagebuch(g.tags) ? '#/zeitleiste/tagebuch' : '#/zeitleiste')
   let fotos = $state<{ hinzufuegen: () => void } | null>(null)
   let fehler = $state('')
   let bearbeiten = $state(false)
@@ -158,7 +160,7 @@
     try {
       await api.archivieren(id)
       clearTimeout(abfrage)
-      gehe('#/zeitleiste')
+      gehe(strahl)
     } catch (e) {
       fehler = (e as Error).message
     } finally {
@@ -193,7 +195,7 @@
   }
 </script>
 
-<a class="zurueck" href="#/zeitleiste"><ArrowLeft size={18} /> Zeitleiste</a>
+<a class="zurueck" href={strahl}><ArrowLeft size={18} /> {strahl === '#/zeitleiste' ? 'Zeitleiste' : 'Tagebuch'}</a>
 
 {#if fehler && !g}
   <p class="fehler">{fehler}</p>
@@ -284,8 +286,8 @@
     <div class="einordnung">
       {#if g.kategorie || g.tags.length}
         <div class="chips">
-          {#if g.kategorie}<a class="chip kategorie" href="#/zeitleiste?kategorie={encodeURIComponent(g.kategorie)}">{g.kategorie}</a>{/if}
-          {#each g.tags as t (t)}<a class="chip" href="#/zeitleiste?tag={encodeURIComponent(t)}">{t}</a>{/each}
+          {#if g.kategorie}<a class="chip kategorie" href="{strahl}?kategorie={encodeURIComponent(g.kategorie)}">{g.kategorie}</a>{/if}
+          {#each g.tags as t (t)}<a class="chip" href={istTagebuch([t]) ? strahl : `${strahl}?tag=${encodeURIComponent(t)}`}>{t}</a>{/each}
         </div>
       {/if}
       {#if verwalter}

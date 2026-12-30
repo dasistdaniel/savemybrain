@@ -374,6 +374,22 @@ def test_fotos(angemeldet, settings):
     assert c.get("/api/geschichten").json()[0]["titelbild"] is None
 
 
+def test_tagebuch_vergibt_nur_der_mensch(angemeldet, client, worker_kopf):
+    def anlegen(tags):
+        daten = {"upload_id": hochladen(angemeldet, b"A"), "titel": "Hafen", "tags": tags}
+        gid = angemeldet.post("/api/geschichten", json=daten).json()["id"]
+        _abarbeiten(client, worker_kopf, "abschrift", segmente=SEG)
+        auftrag = _abarbeiten(client, worker_kopf, "tags", tags=["Sommer", "tagebuch"])
+        _personen_auftrag(client, worker_kopf)
+        return auftrag, angemeldet.get(f"/api/geschichten/{gid}").json()["tags"]
+
+    # Das Tagebuch hält die KI nicht von eigenen Schlagworten ab und wird ihr nicht vorgeschlagen
+    auftrag, tags = anlegen(["Tagebuch"])
+    assert tags == ["Tagebuch", "Sommer"] and "Tagebuch" not in auftrag["tags_bekannt"]
+    assert anlegen([])[1] == ["Sommer"]
+    assert anlegen(["Tagebuch", "Opa"])[1] == ["Tagebuch", "Opa"]
+
+
 def test_leere_abschrift_geht_nicht_ans_modell(angemeldet, client, worker_kopf):
     g = angemeldet.post("/api/geschichten", json={"upload_id": hochladen(angemeldet, b"A"), "titel": "Stille"}).json()
     _abarbeiten(client, worker_kopf, "abschrift", segmente=[])
